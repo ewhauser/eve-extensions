@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { promisify } from "node:util";
 import { execFile, spawn, type ChildProcess } from "node:child_process";
 import { createServer } from "node:net";
+import { randomUUID } from "node:crypto";
 import { celldJustBash, CelldClient, ProtocolError } from "eve-celld-sandbox";
 import { Client } from "eve/client";
 import {
@@ -12,7 +13,7 @@ import {
   type Identity,
 } from "eve-celld-sandbox/protocol";
 import { createRequire } from "node:module";
-import { writeFile } from "node:fs/promises";
+import { copyFile, cp, mkdir, symlink, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { runtime } from "./runtime.js";
 const exec = promisify(execFile);
@@ -737,12 +738,14 @@ test("real celld integration", { timeout: 180_000 }, async (t) => {
   await t.test(
     "actual Eve process resumes the same sandbox after Eve and celld restart",
     async () => {
+      const token = randomUUID();
       const env: NodeJS.ProcessEnv = {
         ...process.env,
         CELLD_ENDPOINT: server.endpoint,
         CELLD_TOKEN: server.token,
         CELLD_NAMESPACE: "eve-restart",
         EVE_TELEMETRY_DISABLED: "1",
+        EVE_CELLD_FIXTURE_TOKEN: token,
       };
       delete env.EVE_MODEL;
       delete env.AI_GATEWAY_API_KEY;
@@ -750,14 +753,19 @@ test("real celld integration", { timeout: 180_000 }, async (t) => {
         dirname(createRequire(import.meta.url).resolve("eve/package.json")),
         "bin/eve.js",
       );
-      const appDir = resolve("../../apps/eve-celld-sandbox-e2e");
+      const fixture = resolve("../../apps/eve-celld-sandbox-e2e");
+      const appDir = resolve(server.directory, "eve-app");
+      await mkdir(appDir);
+      await cp(resolve(fixture, "agent"), resolve(appDir, "agent"), { recursive: true });
+      await copyFile(resolve(fixture, "package.json"), resolve(appDir, "package.json"));
+      await symlink(resolve(fixture, "node_modules"), resolve(appDir, "node_modules"), "dir");
       const port = await new Promise<number>((resolvePort, reject) => {
         const listener = createServer();
         listener.once("error", reject);
         listener.listen(0, "127.0.0.1", () => {
           const address = listener.address();
           if (address === null || typeof address === "string") {
-            reject(new Error("Could not allocate an Eve development port"));
+            reject(new Error("Could not allocate an Eve server port"));
             return;
           }
           listener.close(() => resolvePort(address.port));
@@ -765,10 +773,10 @@ test("real celld integration", { timeout: 180_000 }, async (t) => {
       });
       const url = `http://127.0.0.1:${port}`;
       let eveProcess: ChildProcess | undefined;
-      async function startEve(resume: boolean): Promise<void> {
+      async function startEve(): Promise<void> {
         const child = spawn(
           process.execPath,
-          [bin, "dev", "--no-ui", "--no-default-extensions", "--host", "127.0.0.1", "--port", String(port), ...(resume ? ["--resume"] : [])],
+          [bin, "start", "--no-schedules", "--host", "127.0.0.1", "--port", String(port)],
           { cwd: appDir, env, stdio: ["ignore", "pipe", "pipe"] },
         );
         eveProcess = child;
@@ -779,7 +787,7 @@ test("real celld integration", { timeout: 180_000 }, async (t) => {
         child.stderr?.on("data", (chunk: Buffer) => { output += chunk.toString(); });
         for (let attempt = 0; attempt < 300; attempt++) {
           if (launchError !== undefined) throw launchError;
-          if (child.exitCode !== null) throw new Error(`Eve dev exited: ${output}`);
+          if (child.exitCode !== null) throw new Error(`Eve start exited: ${output}`);
           try {
             await fetch(url);
             return;
@@ -787,7 +795,7 @@ test("real celld integration", { timeout: 180_000 }, async (t) => {
             await delay(100);
           }
         }
-        throw new Error(`Eve dev did not start: ${output}`);
+        throw new Error(`Eve server did not start: ${output}`);
       }
       async function stopEve(): Promise<void> {
         const child = eveProcess;
@@ -800,24 +808,27 @@ test("real celld integration", { timeout: 180_000 }, async (t) => {
         });
       }
       t.after(stopEve);
-      await startEve(false);
-      const remote = new Client({ baseUrl: url });
+      // Eve 1.9 dev uses an in-process runtime. Build and start the package
+      // to exercise the durable Workflow World across a process restart.
+      await exec(process.execPath, [bin, "build"], { cwd: appDir, env });
+      await startEve();
+      const remote = new Client({ baseUrl: url, auth: { bearer: token } });
       const { delivery, session } = await remote.sessions.create({ message: "calculate and save" });
-      const before = await delivery.result();
+      const before = await delivery.result({ signal: AbortSignal.timeout(30_000) });
       assert.equal(before.status, "completed");
       assert.ok(before.reply);
       const firstOutput = JSON.parse(before.reply) as string;
-      assert.equal(typeof firstOutput, "string", "Eve 1.1 projects bash output to model-visible text");
+      assert.equal(typeof firstOutput, "string", "Eve projects bash output to model-visible text");
       assert.match(firstOutput, /template-ready\n5\n/);
       await stopEve();
       await server.stop();
       await server.start();
-      await startEve(true);
-      const second = await (await session.send("read saved")).result();
+      await startEve();
+      const second = await (await session.send("read saved", { signal: AbortSignal.timeout(30_000) })).result({ signal: AbortSignal.timeout(30_000) });
       assert.equal(second.status, "completed");
       assert.ok(second.reply);
       const secondOutput = JSON.parse(second.reply) as string;
-      assert.equal(typeof secondOutput, "string", "Eve 1.1 projects bash output to model-visible text");
+      assert.equal(typeof secondOutput, "string", "Eve projects bash output to model-visible text");
       const firstLines = firstOutput.trim().split("\n");
       const secondLines = secondOutput.trim().split("\n");
       assert.equal(secondLines[0], firstLines[0]); // same remote cell after restart
