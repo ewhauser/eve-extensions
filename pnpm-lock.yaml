@@ -22,8 +22,8 @@ catalogs:
       specifier: ^7.0.137
       version: 7.0.141
     eve:
-      specifier: 1.5.0
-      version: 1.5.0
+      specifier: 1.9.0
+      version: 1.9.0
     typescript:
       specifier: ^7.0.2
       version: 7.0.2
@@ -40,7 +40,7 @@ overrides:
   vite: 7.3.7
 
 patchedDependencies:
-  eve@1.5.0: bb1b9588010faf647fe4e96f9c651a293a463ec889c4513a49b94dcd04204bd8
+  eve@1.9.0: d84358a71221825d090222198833cd1615279e994c54df75f1b6fe4dc41daf16
 
 importers:
 
@@ -50,7 +50,7 @@ importers:
     dependencies:
       eve:
         specifier: 'catalog:'
-        version: 1.5.0(patch_hash=bb1b9588010faf647fe4e96f9c651a293a463ec889c4513a49b94dcd04204bd8)(@opentelemetry/api@1.9.0)(ai@7.0.177(zod@4.6.7))(vite@7.3.7(@types/node@26.2.0)(tsx@4.23.13)(yaml@2.9.1))
+        version: 1.9.0(patch_hash=d84358a71221825d090222198833cd1615279e994c54df75f1b6fe4dc41daf16)(@opentelemetry/api@1.9.0)(ai@7.0.177(zod@4.6.7))(vite@7.3.7(@types/node@26.2.0)(tsx@4.23.13)(yaml@2.9.1))
       eve-agent-builder:
         specifier: workspace:*
         version: link:../../packages/eve-agent-builder
@@ -75,7 +75,7 @@ importers:
         version: 3.1116.0
       eve:
         specifier: 'catalog:'
-        version: 1.5.0(patch_hash=bb1b9588010faf647fe4e96f9c651a293a463ec889c4513a49b94dcd04204bd8)(@opentelemetry/api@1.9.0)(ai@7.0.177(zod@4.6.7))(vite@7.3.7(@types/node@26.2.0)(tsx@4.23.13)(yaml@2.9.1))
+        version: 1.9.0(patch_hash=d84358a71221825d090222198833cd1615279e994c54df75f1b6fe4dc41daf16)(@opentelemetry/api@1.9.0)(ai@7.0.177(zod@4.6.7))(vite@7.3.7(@types/node@26.2.0)(tsx@4.23.13)(yaml@2.9.1))
       eve-aws-lambda-microvms:
         specifier: workspace:*
         version: link:../../packages/eve-aws-lambda-microvms
@@ -94,7 +94,7 @@ importers:
         version: 7.0.141(zod@4.6.7)
       eve:
         specifier: 'catalog:'
-        version: 1.5.0(patch_hash=bb1b9588010faf647fe4e96f9c651a293a463ec889c4513a49b94dcd04204bd8)(@opentelemetry/api@1.9.0)(ai@7.0.141(zod@4.6.7))(just-bash@3.4.2)(vite@7.3.7(@types/node@26.2.0)(tsx@4.23.13)(yaml@2.9.1))
+        version: 1.9.0(patch_hash=d84358a71221825d090222198833cd1615279e994c54df75f1b6fe4dc41daf16)(@opentelemetry/api@1.9.0)(ai@7.0.141(zod@4.6.7))(just-bash@3.4.2)(vite@7.3.7(@types/node@26.2.0)(tsx@4.23.13)(yaml@2.9.1))
       eve-celld-sandbox:
         specifier: workspace:*
         version: link:../../packages/eve-celld-sandbox
@@ -120,7 +120,7 @@ importers:
         version: 26.2.0
       eve:
         specifier: 'catalog:'
-        version: 1.5.0(patch_hash=bb1b9588010faf647fe4e96f9c651a293a463ec889c4513a49b94dcd04204bd8)(@opentelemetry/api@1.9.0)(ai@7.0.177(zod@4.6.7))(vite@7.3.7(@types/node@26.2.0)(tsx@4.23.13)(yaml@2.9.1))
+        version: 1.9.0(patch_hash=d84358a71221825d090222198833cd1615279e994c54df75f1b6fe4dc41daf16)(@opentelemetry/api@1.9.0)(ai@7.0.177(zod@4.6.7))(vite@7.3.7(@types/node@26.2.0)(tsx@4.23.13)(yaml@2.9.1))
       typescript:
         specifier: 'catalog:'
         version: 7.0.2
@@ -160,7 +160,7 @@ importers:
         version: 7.0.141(zod@4.6.7)
       eve:
         specifier: 'catalog:'
-        version: 1.5.0(patch_hash=bb1b9588010faf647fe4e96f9c651a293a463ec889c4513a49b94dcd04204bd8)(@opentelemetry/api@1.9.0)(ai@7.0.141(zod@4.6.7))(just-bash@3.4.2)(vite@7.3.7(@types/node@26.2.0)(tsx@4.23.13)(yaml@2.9.1))
+        version: 1.9.0(patch_hash=d84358a71221825d090222198833cd1615279e994c54df75f1b6fe4dc41daf16)(@opentelemetry/api@1.9.0)(ai@7.0.141(zod@4.6.7))(just-bash@3.4.2)(vite@7.3.7(@types/node@26.2.0)(tsx@4.23.13)(yaml@2.9.1))
       tsx:
         specifier: ^4.23.13
         version: 4.23.13
@@ -197,7 +197,7 @@ importers:
         version: 0.25.12
       eve:
         specifier: 'catalog:'
-        version: 1.5.0(patch_hash=bb1b9588010faf647fe4e96f9c651a293a463ec889c4513a49b94dcd04204bd8)(@opentelemetry/api@1.9.0)(ai@7.0.141(zod@4.6.7))(just-bash@3.4.2)(vite@7.3.7(@types/node@26.2.0)(tsx@4.23.13)(yaml@2.9.1))
+        version: 1.9.0(patch_hash=d84358a71221825d090222198833cd1615279e994c54df75f1b6fe4dc41daf16)(@opentelemetry/api@1.9.0)(ai@7.0.141(zod@4.6.7))(just-bash@3.4.2)(vite@7.3.7(@types/node@26.2.0)(tsx@4.23.13)(yaml@2.9.1))
       just-bash:
         specifier: 3.4.2
         version: 3.4.2
@@ -221,7 +221,7 @@ importers:
         version: 7.0.141(zod@4.6.7)
       eve:
         specifier: 'catalog:'
-        version: 1.5.0(patch_hash=bb1b9588010faf647fe4e96f9c651a293a463ec889c4513a49b94dcd04204bd8)(@opentelemetry/api@1.9.0)(ai@7.0.141(zod@4.6.7))(just-bash@3.4.2)(vite@7.3.7(@types/node@26.2.0)(tsx@4.23.13)(yaml@2.9.1))
+        version: 1.9.0(patch_hash=d84358a71221825d090222198833cd1615279e994c54df75f1b6fe4dc41daf16)(@opentelemetry/api@1.9.0)(ai@7.0.141(zod@4.6.7))(just-bash@3.4.2)(vite@7.3.7(@types/node@26.2.0)(tsx@4.23.13)(yaml@2.9.1))
       typescript:
         specifier: 'catalog:'
         version: 7.0.2
@@ -240,7 +240,7 @@ importers:
         version: 26.2.0
       eve:
         specifier: 'catalog:'
-        version: 1.5.0(patch_hash=bb1b9588010faf647fe4e96f9c651a293a463ec889c4513a49b94dcd04204bd8)(@opentelemetry/api@1.9.0)(ai@7.0.177(zod@4.6.7))(vite@7.3.7(@types/node@26.2.0)(tsx@4.23.13)(yaml@2.9.1))
+        version: 1.9.0(patch_hash=d84358a71221825d090222198833cd1615279e994c54df75f1b6fe4dc41daf16)(@opentelemetry/api@1.9.0)(ai@7.0.177(zod@4.6.7))(vite@7.3.7(@types/node@26.2.0)(tsx@4.23.13)(yaml@2.9.1))
       typescript:
         specifier: 'catalog:'
         version: 7.0.2
@@ -259,7 +259,7 @@ importers:
         version: 26.2.0
       eve:
         specifier: 'catalog:'
-        version: 1.5.0(patch_hash=bb1b9588010faf647fe4e96f9c651a293a463ec889c4513a49b94dcd04204bd8)(@opentelemetry/api@1.9.0)(ai@7.0.177(zod@4.6.7))(vite@7.3.7(@types/node@26.2.0)(tsx@4.23.13)(yaml@2.9.1))
+        version: 1.9.0(patch_hash=d84358a71221825d090222198833cd1615279e994c54df75f1b6fe4dc41daf16)(@opentelemetry/api@1.9.0)(ai@7.0.177(zod@4.6.7))(vite@7.3.7(@types/node@26.2.0)(tsx@4.23.13)(yaml@2.9.1))
       typescript:
         specifier: 'catalog:'
         version: 7.0.2
@@ -278,7 +278,7 @@ importers:
         version: 26.2.0
       eve:
         specifier: 'catalog:'
-        version: 1.5.0(patch_hash=bb1b9588010faf647fe4e96f9c651a293a463ec889c4513a49b94dcd04204bd8)(@opentelemetry/api@1.9.0)(ai@7.0.177(zod@4.6.7))(vite@7.3.7(@types/node@26.2.0)(tsx@4.23.13)(yaml@2.9.1))
+        version: 1.9.0(patch_hash=d84358a71221825d090222198833cd1615279e994c54df75f1b6fe4dc41daf16)(@opentelemetry/api@1.9.0)(ai@7.0.177(zod@4.6.7))(vite@7.3.7(@types/node@26.2.0)(tsx@4.23.13)(yaml@2.9.1))
       eve-openai-connectors:
         specifier: workspace:*
         version: link:../eve-openai-connectors
@@ -300,7 +300,7 @@ importers:
         version: 26.2.0
       eve:
         specifier: 'catalog:'
-        version: 1.5.0(patch_hash=bb1b9588010faf647fe4e96f9c651a293a463ec889c4513a49b94dcd04204bd8)(@opentelemetry/api@1.9.0)(ai@7.0.177(zod@4.6.7))(vite@7.3.7(@types/node@26.2.0)(tsx@4.23.13)(yaml@2.9.1))
+        version: 1.9.0(patch_hash=d84358a71221825d090222198833cd1615279e994c54df75f1b6fe4dc41daf16)(@opentelemetry/api@1.9.0)(ai@7.0.177(zod@4.6.7))(vite@7.3.7(@types/node@26.2.0)(tsx@4.23.13)(yaml@2.9.1))
       typescript:
         specifier: 'catalog:'
         version: 7.0.2
@@ -319,7 +319,7 @@ importers:
         version: 26.2.0
       eve:
         specifier: 'catalog:'
-        version: 1.5.0(patch_hash=bb1b9588010faf647fe4e96f9c651a293a463ec889c4513a49b94dcd04204bd8)(@opentelemetry/api@1.9.0)(ai@7.0.177(zod@4.6.7))(vite@7.3.7(@types/node@26.2.0)(tsx@4.23.13)(yaml@2.9.1))
+        version: 1.9.0(patch_hash=d84358a71221825d090222198833cd1615279e994c54df75f1b6fe4dc41daf16)(@opentelemetry/api@1.9.0)(ai@7.0.177(zod@4.6.7))(vite@7.3.7(@types/node@26.2.0)(tsx@4.23.13)(yaml@2.9.1))
       typescript:
         specifier: 'catalog:'
         version: 7.0.2
@@ -341,7 +341,7 @@ importers:
         version: 7.0.141(zod@4.6.7)
       eve:
         specifier: 'catalog:'
-        version: 1.5.0(patch_hash=bb1b9588010faf647fe4e96f9c651a293a463ec889c4513a49b94dcd04204bd8)(@opentelemetry/api@1.9.0)(ai@7.0.141(zod@4.6.7))(just-bash@3.4.2)(vite@7.3.7(@types/node@26.2.0)(tsx@4.23.13)(yaml@2.9.1))
+        version: 1.9.0(patch_hash=d84358a71221825d090222198833cd1615279e994c54df75f1b6fe4dc41daf16)(@opentelemetry/api@1.9.0)(ai@7.0.141(zod@4.6.7))(just-bash@3.4.2)(vite@7.3.7(@types/node@26.2.0)(tsx@4.23.13)(yaml@2.9.1))
       typescript:
         specifier: 'catalog:'
         version: 7.0.2
@@ -1590,8 +1590,8 @@ packages:
   estree-walker@3.0.3:
     resolution: {integrity: sha512-7RUKfXgSMMkzt6ZuXmqapOurLGPPfgj6l9uRZ7lRGolvk0y2yocc35LdcxKC5PQZdn2DMqioAQ2NoWcrTKmm6g==}
 
-  eve@1.5.0:
-    resolution: {integrity: sha512-LXy9WDAtGR82qQC5X+NmyHBTh8fuYWlsna5Aj6aHYpVYB+DCAWJ/9DdNYyQYYr2fLOqOKWhwIQLTZYGkMQ1/NQ==}
+  eve@1.9.0:
+    resolution: {integrity: sha512-DVBM/eZt72P40RVLtzOYb3YptlZOpMT58UxF9vqqvWpC+RjclHu9P0wObpQ7ca56CFvI9OF+/h2F5QMAV7ixTQ==}
     engines: {node: '>=24'}
     hasBin: true
     peerDependencies:
@@ -3229,7 +3229,7 @@ snapshots:
     dependencies:
       '@types/estree': 1.0.9
 
-  eve@1.5.0(patch_hash=bb1b9588010faf647fe4e96f9c651a293a463ec889c4513a49b94dcd04204bd8)(@opentelemetry/api@1.9.0)(ai@7.0.141(zod@4.6.7))(just-bash@3.4.2)(vite@7.3.7(@types/node@26.2.0)(tsx@4.23.13)(yaml@2.9.1)):
+  eve@1.9.0(patch_hash=d84358a71221825d090222198833cd1615279e994c54df75f1b6fe4dc41daf16)(@opentelemetry/api@1.9.0)(ai@7.0.141(zod@4.6.7))(just-bash@3.4.2)(vite@7.3.7(@types/node@26.2.0)(tsx@4.23.13)(yaml@2.9.1)):
     dependencies:
       ai: 7.0.141(zod@4.6.7)
       nitro: 3.0.261103-rc
@@ -3240,7 +3240,7 @@ snapshots:
       just-bash: 3.4.2
       vite: 7.3.7(@types/node@26.2.0)(tsx@4.23.13)(yaml@2.9.1)
 
-  eve@1.5.0(patch_hash=bb1b9588010faf647fe4e96f9c651a293a463ec889c4513a49b94dcd04204bd8)(@opentelemetry/api@1.9.0)(ai@7.0.177(zod@4.6.7))(vite@7.3.7(@types/node@26.2.0)(tsx@4.23.13)(yaml@2.9.1)):
+  eve@1.9.0(patch_hash=d84358a71221825d090222198833cd1615279e994c54df75f1b6fe4dc41daf16)(@opentelemetry/api@1.9.0)(ai@7.0.177(zod@4.6.7))(vite@7.3.7(@types/node@26.2.0)(tsx@4.23.13)(yaml@2.9.1)):
     dependencies:
       ai: 7.0.177(zod@4.6.7)
       nitro: 3.0.261103-rc

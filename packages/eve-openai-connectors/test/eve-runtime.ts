@@ -8,7 +8,6 @@ const runtime = await import(new URL(
   "../node_modules/eve/dist/src/runtime/connections/mcp-client.js",
   import.meta.url,
 ).href) as {
-  passesToolFilter(names: readonly string[], filter: ResolvedConnectionDefinition["tools"]): boolean;
   projectConnectionToolNames(connection: ResolvedConnectionDefinition, names: readonly string[]): Map<string, string>;
   executeWithTransform(
     connection: ResolvedConnectionDefinition,
@@ -20,4 +19,10 @@ const runtime = await import(new URL(
   ): Promise<unknown>;
 };
 
-export const { passesToolFilter, projectConnectionToolNames, executeWithTransform } = runtime;
+export const { projectConnectionToolNames, executeWithTransform } = runtime;
+export const { passesToolFilter } = await import(new URL(
+  "../node_modules/eve/dist/src/runtime/connections/tool-filter.js",
+  import.meta.url,
+).href) as {
+  passesToolFilter(names: readonly string[], filter: ResolvedConnectionDefinition["tools"]): boolean;
+};

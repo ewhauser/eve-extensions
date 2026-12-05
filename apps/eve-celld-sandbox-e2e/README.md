@@ -2,7 +2,8 @@
 
 This mock-model Eve application exercises the durable `celldJustBash()` backend.
 The package's integration suite starts an isolated celld gateway, runs this
-application, and verifies resume across Eve and celld restarts.
+the built application with `eve start`, and verifies Workflow resume across
+Eve and celld restarts. `eve dev` uses an in-process runtime.
 
 To run manually, deploy the just-bash Worker as described in
 [`eve-celld-sandbox`](../../packages/eve-celld-sandbox/README.md), and set

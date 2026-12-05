@@ -1,18 +1,21 @@
-# Eve 1.5.0 compatibility patches
+# Eve 1.9.0 compatibility patches
 
-The workspace pins `eve@1.5.0`, upstream commit
-`ef6a15115f8d5ae8d22a04d7bc32a0df04fe69a2` (tag `eve@1.5.0`).
+The workspace pins `eve@1.9.0`, upstream commit
+`daecaab77378349733e1585deb88f60e69c4e894` (tag `eve@1.9.0`).
 
-`eve@1.5.0.patch` is the combined patch installed by pnpm. Its reviewable
-TypeScript equivalent is `eve@1.5.0-source.patch`, applied at the upstream
+`eve@1.9.0.patch` is the combined patch installed by pnpm. Its reviewable
+TypeScript equivalent is `eve@1.9.0-source.patch`, applied at the upstream
 repository root. It carries:
 
-- Custom compaction strategy loading and execution, preserving Eve's message
-  provenance validation, the request-overhead-adjusted history budget, and
-  current authorization/provider options.
+- The `compaction.strategy` adapter retains the remote-only OpenAI endpoint and
+  the turn provider settings used to enforce stateless replay. It validates
+  replacement history and reserves request overhead. Eve's upstream
+  `experimental.compaction` path remains available.
 - Connector tool-name projection, upstream-name filtering, approval annotations,
   descriptor validation before execution across direct MCP calls and
-  `eve__search`/`eve__tool`, plus call-input transformation.
+  `eve__search`/`eve__tool`, plus call-input transformation. Revalidation
+  refreshes all MCP tool-list pages and updates the cache even when the
+  descriptor changed.
 - An optional-property declaration correction for `AlsContext.localDevRequest`
   so `ContextContainer` satisfies it with `exactOptionalPropertyTypes` enabled.
 

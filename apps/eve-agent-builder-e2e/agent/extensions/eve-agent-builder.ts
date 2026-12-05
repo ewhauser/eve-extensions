@@ -1,4 +1,4 @@
-import extension from "eve-agent-builder/extension";
+import extension from "eve-agent-builder";
 
 import { agentBuilderFixtureConfig } from "../lib/fixture.js";
 
