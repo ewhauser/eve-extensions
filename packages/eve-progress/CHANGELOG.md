@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.5.0](https://github.com/ewhauser/eve-extensions/compare/eve-progress-v0.4.0...eve-progress-v0.5.0) (2026-12-05)
+
+
+### Features
+
+* support Eve 1.5.0 ([#153](https://github.com/ewhauser/eve-extensions/issues/153)) ([aa07b31](https://github.com/ewhauser/eve-extensions/commit/aa07b312d796cad3eb11a95b05abf072d1e22cdc))
+* support Eve 1.9.0 ([#155](https://github.com/ewhauser/eve-extensions/issues/155)) ([eab631e](https://github.com/ewhauser/eve-extensions/commit/eab631e82c3244331c2cbed495069dc24897bcf2))
+
 ## [0.4.0](https://github.com/ewhauser/eve-extensions/compare/eve-progress-v0.3.10...eve-progress-v0.4.0) (2026-11-21)
 
 
