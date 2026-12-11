@@ -1,0 +1,638 @@
+diff --git c/packages/eve/src/compiler/agent-config.ts w/packages/eve/src/compiler/agent-config.ts
+index 72389c1..05535fc 100644
+--- c/packages/eve/src/compiler/agent-config.ts
++++ w/packages/eve/src/compiler/agent-config.ts
+@@ -127,6 +127,7 @@ export async function compileAgentConfig(
+       },
+     }),
+     compaction: {
++      ...(def.compaction?.strategy !== undefined && { strategy: configSource }),
+       ...(compactionModel !== undefined && { model: stripRouting(compactionModel) }),
+       ...(def.compaction?.threshold !== undefined && {
+         thresholdPercent: def.compaction.threshold,
+diff --git c/packages/eve/src/compiler/build-agent-graph.test.ts w/packages/eve/src/compiler/build-agent-graph.test.ts
+index c9913ea..2dbd4a6 100644
+--- c/packages/eve/src/compiler/build-agent-graph.test.ts
++++ w/packages/eve/src/compiler/build-agent-graph.test.ts
+@@ -440,6 +440,26 @@ describe("buildAgentGraph source graph", () => {
+     },
+   );
+ 
++  it("preserves an authored compaction strategy as a module source reference", async () => {
++    const sourceRegistry = registry([
++      {
++        logicalPath: "agent.ts",
++        loadNamespace: async () => ({
++          default: defineAgent({
++            compaction: { strategy: () => [] },
++            model: "openai/gpt-5.4",
++          }),
++        }),
++      },
++    ]);
++
++    const compiled = await compileWithModules(sourceRegistry);
++
++    expect(compiled.config.compaction?.strategy).toEqual(compiled.config.source);
++    expect(compiled.config.compaction?.legacyStrategy).toEqual(expect.any(Function));
++    expect(compiled.bindings[compiled.config.source.sourceId]?.usage.runtimeEntry).toBe(true);
++  });
++
+   it("loads the selected config before any non-config definition", async () => {
+     const order: string[] = [];
+     const sourceRegistry = registry([
+diff --git c/packages/eve/src/compiler/module-lifecycle.ts w/packages/eve/src/compiler/module-lifecycle.ts
+index 178e726..f1dd37b 100644
+--- c/packages/eve/src/compiler/module-lifecycle.ts
++++ w/packages/eve/src/compiler/module-lifecycle.ts
+@@ -76,6 +76,7 @@ export function markConfigRuntimeEntries(
+     config.dynamicModel,
+     config.model?.source,
+     config.compaction?.model?.source,
++    config.compaction?.strategy,
+     typeof config.limits?.sessionUsage === "function" ||
+     config.approval !== undefined ||
+     config.experimental?.compaction !== undefined
+diff --git c/packages/eve/src/compiler/stack/compiled-agent.ts w/packages/eve/src/compiler/stack/compiled-agent.ts
+index 182f5e7..7b33023 100644
+--- c/packages/eve/src/compiler/stack/compiled-agent.ts
++++ w/packages/eve/src/compiler/stack/compiled-agent.ts
+@@ -168,6 +168,7 @@ function compiledSettings(bundle: CompiledBundle): SessionAgentSettings {
+   const config = bundle.resolvedAgent.config;
+   return settingsOf({
+     compactionModel: bundle.turnAgent.compactionModel,
++    legacyCompactionStrategy: config?.compaction?.legacyStrategy,
+     compactionThresholdPercent: config?.compaction?.thresholdPercent,
+     modelCallsPerStep: config?.experimental?.workflow?.modelCallsPerStep,
+     reasoning: bundle.turnAgent.reasoning,
+diff --git c/packages/eve/src/compiler/stack/compiled-stack.ts w/packages/eve/src/compiler/stack/compiled-stack.ts
+index cbd2908..6db0551 100644
+--- c/packages/eve/src/compiler/stack/compiled-stack.ts
++++ w/packages/eve/src/compiler/stack/compiled-stack.ts
+@@ -270,6 +270,7 @@ export function buildAgentStack(contents: AgentLayers): HarnessStack {
+ 
+ export interface AgentSettingsFields {
+   readonly compactionModel?: RuntimeModelReference;
++  readonly legacyCompactionStrategy?: NonNullable<SessionAgentSettings["compaction"]>["legacyStrategy"];
+   readonly compactionThresholdPercent?: number;
+   readonly sessionTimeoutMs?: number | false;
+   readonly sessionUsage?: () => SessionUsageLimit | false | undefined;
+@@ -282,6 +283,7 @@ export function settingsOf(fields: AgentSettingsFields): SessionAgentSettings {
+   let sessionUsage: { readonly limit: SessionUsageLimit | undefined } | undefined;
+   return {
+     compaction: {
++      legacyStrategy: fields.legacyCompactionStrategy,
+       model: fields.compactionModel,
+       thresholdPercent: fields.compactionThresholdPercent,
+     },
+diff --git c/packages/eve/src/definitions/authoring/agent.ts w/packages/eve/src/definitions/authoring/agent.ts
+index c5a790f..0201f0b 100644
+--- c/packages/eve/src/definitions/authoring/agent.ts
++++ w/packages/eve/src/definitions/authoring/agent.ts
+@@ -19,6 +19,10 @@ export type {
+   AgentModelOptionsDefinition,
+   AgentReasoningDefinition,
+   AgentBuildDefinition,
++  AgentCompactionStrategy,
++  AgentCompactionStrategyInput,
++  PublicAgentDynamicModelDefinition as AgentDynamicModelDefinition,
++  PublicAgentDynamicModelResult as AgentDynamicModelResult,
+   AgentExperimentalDefinition,
+   AgentLimitsDefinition,
+   SessionUsageLimit,
+diff --git c/packages/eve/src/execution/compaction/step.integration.test.ts w/packages/eve/src/execution/compaction/step.integration.test.ts
+index 66014b7..9059f98 100644
+--- c/packages/eve/src/execution/compaction/step.integration.test.ts
++++ w/packages/eve/src/execution/compaction/step.integration.test.ts
+@@ -8,6 +8,7 @@ import { SessionIdKey, SessionKey } from "#context/keys.js";
+ import { fromCompiledBundle } from "#compiler/stack/compiled-agent.js";
+ import { forgetSessionLive, readDefinitionsState } from "#definitions/cached-slot.js";
+ import { evaluateValues } from "#definitions/harness/stack.js";
++import * as definitions from "#definitions/harness/stack.js";
+ import type { DynamicContext } from "#dynamic/definition.js";
+ import { withPromptMeasurement } from "#execution/compaction/engine.js";
+ import * as compaction from "#execution/compaction/strategies/default-engine.js";
+@@ -39,7 +40,11 @@ import { defineDynamic as defineDynamicModel } from "#definitions/authoring/mode
+ import type { RuntimeModelReference } from "#runtime/agent/bootstrap.js";
+ import { SessionAgentKey } from "#runtime/sessions/runtime-context-keys.js";
+ import type { SessionAgent } from "#runtime/sessions/session-agent.js";
+-import type { PublicAgentDynamicModelDefinition } from "#shared/agent-definition.js";
++import type {
++  AgentCompactionStrategy,
++  AgentCompactionStrategyInput,
++  PublicAgentDynamicModelDefinition,
++} from "#shared/agent-definition.js";
+ import type { StoredHistoryMessage } from "#shared/history-message.js";
+ import { defineTool } from "#tools/definition.js";
+ 
+@@ -161,6 +166,7 @@ async function compactWith(
+   handleEvent: (events: readonly SessionEvent[]) => Promise<void> = async () => {},
+   compactionStrategy?: CompactionStrategy,
+   measurement: HarnessSession["compaction"] = {},
++  legacyCompactionStrategy?: AgentCompactionStrategy,
+ ) {
+   const session: HarnessSession = {
+     compaction: measurement,
+@@ -173,7 +179,7 @@ async function compactWith(
+     sessionId: "compaction-session",
+   };
+   return createTestKernel({
+-    agent: { compactionStrategy, model: { id: "summary-model" } },
++    agent: { compactionStrategy, legacyCompactionStrategy, model: { id: "summary-model" } },
+     compactOnly: true,
+     handleEvent: (publication) => handleEvent(eventsOf(publication)),
+     resolveModel: async () => model,
+@@ -181,6 +187,103 @@ async function compactWith(
+   })(session, {});
+ }
+ 
++describe("custom compaction strategy", () => {
++  it("uses the authored strategy for manual compaction and retains its replacement history", async () => {
++    const replacement: HarnessModelMessage[] = [
++      { content: "Retained user intent.", kind: "user", role: "user" },
++      { content: "Opaque checkpoint.", role: "assistant" },
++    ];
++    vi.spyOn(definitions, "stepSystem").mockResolvedValue(["You help Alice.", "Preserve policy."]);
++    const strategy = vi.fn(async () => replacement);
++    const model = new MockLanguageModelV3({ doStream: async () => summaryStream() });
++
++    const result = await compactWith(model, async () => {}, undefined, {}, strategy);
++
++    expect(strategy).toHaveBeenCalledOnce();
++    expect(strategy).toHaveBeenCalledWith(
++      expect.objectContaining({
++        force: true,
++        messages: [
++          { content: "Please prepare the quarterly report.", kind: "user", role: "user" },
++          { content: "I started the report.", role: "assistant" },
++          { content: "Thanks, keep going.", kind: "user", role: "user" },
++        ],
++        model,
++        system: "You help Alice.\n\nPreserve policy.",
++        thresholdTokens: expect.any(Number),
++      }),
++    );
++    expect(result.session.history).toEqual(replacement);
++  });
++
++  it("rejects a replacement without user provenance and retains the original history", async () => {
++    vi.spyOn(console, "error").mockImplementation(() => {});
++    const events: SessionEvent[] = [];
++    const model = new MockLanguageModelV3({ doStream: async () => summaryStream() });
++    const result = await compactWith(
++      model,
++      async (next) => {
++        events.push(...next);
++      },
++      undefined,
++      {},
++      () => [{ role: "user", content: "Unattributed replacement." }],
++    );
++    expect(result.session.history).toEqual([
++      { content: "Please prepare the quarterly report.", kind: "user", role: "user" },
++      { content: "I started the report.", role: "assistant" },
++      { content: "Thanks, keep going.", kind: "user", role: "user" },
++    ]);
++    expect(events).toContainEqual(
++      expect.objectContaining({
++        type: "context.settled",
++        data: expect.objectContaining({
++          outcome: "failed",
++          error: expect.objectContaining({ code: "COMPACTION_FAILED" }),
++        }),
++      }),
++    );
++  });
++
++  it("reserves request overhead in an automatic compaction budget", async () => {
++    const strategy = vi.fn(async (_input: AgentCompactionStrategyInput) => [
++      { content: "Retained intent.", kind: "user" as const, role: "user" as const },
++    ]);
++    const model = new MockLanguageModelV3({ doStream: async () => answer() });
++    const session: HarnessSession = {
++      compaction: {},
++      continuationToken: "http:custom-auto-compaction",
++      history: [
++        { content: `Read this brief. ${"lorem ipsum ".repeat(1_500)}`, kind: "user", role: "user" },
++        { content: "I read the brief.", role: "assistant" },
++      ],
++      sessionId: "custom-auto-compaction",
++    };
++
++    await contextStorage.run(new ContextContainer(), async () => {
++      const kernel = createTestKernel({
++        agent: { legacyCompactionStrategy: strategy, model: { contextWindowTokens: 8_000, id: "step-model" }, thresholdPercent: 0.25 },
++        resolveModel: async () => model,
++        tools: new Map(),
++      });
++      await untilTurnEnds(kernel, session, "Which sources back the second claim?");
++    });
++
++    expect(strategy).toHaveBeenCalledOnce();
++    const input = strategy.mock.calls[0]?.[0];
++    expect(input?.force).toBe(false);
++    expect(input?.thresholdTokens).toBeGreaterThan(0);
++    expect(input?.thresholdTokens).toBeLessThan(2_000);
++    expect(input?.messages).toContainEqual(
++      expect.objectContaining({
++        content: "Which sources back the second claim?",
++        kind: "user",
++        role: "user",
++      }),
++    );
++  });
++});
++
+ describe("compaction summary call", () => {
+   it("fails the compaction it opened when its summary model doesn't resolve", async () => {
+     vi.spyOn(console, "error").mockImplementation(() => {});
+diff --git c/packages/eve/src/execution/compaction/step.ts w/packages/eve/src/execution/compaction/step.ts
+index 7c74b42..0ce0cae 100644
+--- c/packages/eve/src/execution/compaction/step.ts
++++ w/packages/eve/src/execution/compaction/step.ts
+@@ -13,8 +13,10 @@ import {
+   type CompactionCallRequest,
+   type CompactionCallResult,
+   CompactionOverflowError,
++  DEFAULT_COMPACTION_THRESHOLD,
+ } from "#shared/compaction-strategy.js";
+-import { once, runOnion, sessionHarness, takeBlockingFailure } from "#definitions/harness/stack.js";
++import { assertFixedPartFits, thresholdTokens } from "#execution/compaction/strategies/budget.js";
++import { once, runOnion, sessionHarness, stepSystem, takeBlockingFailure } from "#definitions/harness/stack.js";
+ import type { StoredHistoryMessage } from "#shared/history-message.js";
+ import type { PublicAgentStaticModelDefinition } from "#shared/agent-definition.js";
+ import { checksSessionEvents } from "#shared/dev-checks.js";
+@@ -280,8 +282,36 @@ export async function decideHistory(
+         ),
+       (): readonly StoredHistoryMessage[] | undefined => undefined,
+     );
++  const legacy = settings.legacyCompactionStrategy;
++  const runLegacy = async (strategy: NonNullable<typeof legacy>) => {
++    const force = input.requested === true || input.overflow === true;
++    const threshold = thresholdTokens(
++      compaction.contextWindowTokens,
++      settings.thresholdPercent ?? DEFAULT_COMPACTION_THRESHOLD,
++    );
++    if (!force && (input.promptMessages.length === 0 || input.size <= threshold)) return undefined;
++    assertFixedPartFits({ fixedTokens, threshold });
++    await openChange();
++    const executor = await createDirectModelCaller(runtime, store, {
++      defaultReference: settings.compactionModel,
++      model: settings.compactionModel?.id,
++      runId: change.runId,
++      telemetryTurnId: input.telemetryTurnId,
++      turnModel,
++      turnReference: input.turnReference,
++    });
++    const system = await stepSystem(stepSourceOf(runtime, store));
++    return await strategy({
++      ...executor.strategyInput(),
++      continuationProviderOptions: input.turnReference.providerOptions,
++      force,
++      messages: before,
++      system: typeof system === "string" ? system : system.join("\n\n"),
++      thresholdTokens: Math.max(1, threshold - fixedTokens),
++    });
++  };
+   const attempt = async (): Promise<HarnessModelMessage[] | undefined> => {
+-    const kept = await decide(
++    const kept = legacy !== undefined ? await runLegacy(legacy) : await decide(
+       {
+         call,
+         overflow: input.overflow === true,
+@@ -294,7 +324,7 @@ export async function decideHistory(
+     if (kept === undefined || deepEqual(kept, before)) return undefined;
+     await openChange();
+     const checked = checkHistory(before, kept, { limit: fitLimit(input) });
+-    await assertFixpoint(
++    if (legacy === undefined) await assertFixpoint(
+       checked,
+       (history, tokens) =>
+         decide(
+diff --git c/packages/eve/src/execution/core/effective-agent-config.ts w/packages/eve/src/execution/core/effective-agent-config.ts
+index 3742f97..5dd5ff1 100644
+--- c/packages/eve/src/execution/core/effective-agent-config.ts
++++ w/packages/eve/src/execution/core/effective-agent-config.ts
+@@ -3,10 +3,11 @@ import { DynamicSubagentAgentConfigKey } from "#context/keys.js";
+ import type { RuntimeModelReference } from "#runtime/agent/bootstrap.js";
+ import { sessionAgent } from "#definitions/agent.js";
+ import type { SessionAgent } from "#runtime/sessions/session-agent.js";
+-import type { AgentLimitsDefinition, AgentReasoningDefinition } from "#shared/agent-definition.js";
++import type { AgentCompactionStrategy, AgentLimitsDefinition, AgentReasoningDefinition } from "#shared/agent-definition.js";
+ 
+ export interface AgentSettings {
+   readonly compactionModel?: RuntimeModelReference;
++  readonly legacyCompactionStrategy?: AgentCompactionStrategy;
+   readonly reasoning?: AgentReasoningDefinition;
+   readonly thresholdPercent?: number;
+ }
+@@ -25,6 +26,7 @@ export function agentSettings(step: {
+   const { settings } = sessionAgent(step.ctx);
+   return {
+     compactionModel: settings.compaction?.model,
++    legacyCompactionStrategy: settings.compaction?.legacyStrategy,
+     reasoning: settings.reasoning,
+     thresholdPercent: settings.compaction?.thresholdPercent,
+   };
+diff --git c/packages/eve/src/execution/model-port/call/direct-call.ts w/packages/eve/src/execution/model-port/call/direct-call.ts
+index e3bfc0a..7945889 100644
+--- c/packages/eve/src/execution/model-port/call/direct-call.ts
++++ w/packages/eve/src/execution/model-port/call/direct-call.ts
+@@ -10,7 +10,7 @@ import { resolveCallProviderOptions } from "#execution/model-port/provider-safet
+ import { estimateTokens } from "#execution/model-port/token-estimate.js";
+ import type { SessionStore, StepRuntime } from "#execution/core/step-session.js";
+ import type { RuntimeModelReference } from "#runtime/agent/bootstrap.js";
+-import type { PublicAgentStaticModelDefinition } from "#shared/agent-definition.js";
++import type { AgentCompactionStrategyInput, PublicAgentStaticModelDefinition } from "#shared/agent-definition.js";
+ import type { JsonObject } from "#shared/json.js";
+ 
+ import type { CredentialedModel } from "./credential.js";
+@@ -72,6 +72,7 @@ export async function createDirectModelCaller(
+   },
+ ): Promise<{
+   readonly modelId: string;
++  strategyInput(): Pick<AgentCompactionStrategyInput, "abortSignal" | "headers" | "model" | "providerOptions" | "telemetry">;
+   run(prompt: DirectModelRequest): Promise<DirectModelResult>;
+ }> {
+   const { config } = runtime;
+@@ -210,5 +211,25 @@ export async function createDirectModelCaller(
+       ),
+     );
+   };
+-  return { modelId: gatewayModelId(model) ?? "unknown", run };
++  return {
++    modelId: gatewayModelId(model) ?? "unknown",
++    run,
++    strategyInput: () => ({
++      abortSignal: config.abortSignal,
++      headers,
++      model: tracedModel,
++      providerOptions: resolveCallProviderOptions({
++        agentTag,
++        auth: runtime.ctx.get(AuthKey) ?? null,
++        profile,
++        providerOptions: reference?.providerOptions,
++        session,
++      }) as AgentCompactionStrategyInput["providerOptions"],
++      telemetry: runtime.instrumentation?.prepareAttempt({
++        attempt: 0,
++        runId: input.runId,
++        turnId: input.telemetryTurnId,
++      }).telemetry,
++    }),
++  };
+ }
+diff --git c/packages/eve/src/internal/authored-definition/core.test.ts w/packages/eve/src/internal/authored-definition/core.test.ts
+index ea9a02c..edba085 100644
+--- c/packages/eve/src/internal/authored-definition/core.test.ts
++++ w/packages/eve/src/internal/authored-definition/core.test.ts
+@@ -106,6 +106,31 @@ describe("normalizeAgentDefinition", () => {
+     ).toThrow('"modelOptions.promptCache.anthropic.ttl" must be "5m" or "1h"; received "24h".');
+   });
+ 
++  it("accepts an authored compaction strategy", () => {
++    const strategy = () => [];
++    const definition = normalizeAgentDefinition(
++      {
++        compaction: { strategy },
++        model: "openai/gpt-5.5",
++      },
++      FAILURE_MESSAGE,
++    );
++
++    expect(definition.compaction?.strategy).toBe(strategy);
++  });
++
++  it("rejects a non-function compaction strategy", () => {
++    expect(() =>
++      normalizeAgentDefinition(
++        {
++          compaction: { strategy: "remote" },
++          model: "openai/gpt-5.5",
++        },
++        FAILURE_MESSAGE,
++      ),
++    ).toThrow('Expected "compaction.strategy" to be a function.');
++  });
++
+   it("rejects unsupported reasoning effort", () => {
+     expect(() =>
+       normalizeAgentDefinition(
+diff --git c/packages/eve/src/internal/authored-definition/core.ts w/packages/eve/src/internal/authored-definition/core.ts
+index 6d3b765..5f84ba3 100644
+--- c/packages/eve/src/internal/authored-definition/core.ts
++++ w/packages/eve/src/internal/authored-definition/core.ts
+@@ -318,7 +318,11 @@ function normalizeAgentCompactionDefinition(
+       `${message} Rename "compaction.thresholdPercent" to "compaction.threshold" (a fraction from 0 to 1).`,
+     );
+   }
+-  expectOnlyKnownKeys(record, ["model", "modelContextWindowTokens", "threshold"], message);
++  expectOnlyKnownKeys(
++    record,
++    ["model", "modelContextWindowTokens", "strategy", "threshold"],
++    message,
++  );
+   const normalizedDefinition: Mutable<NonNullable<NormalizedAgentDefinition["compaction"]>> = {};
+ 
+   if (record.model !== undefined) {
+@@ -342,6 +346,13 @@ function normalizeAgentCompactionDefinition(
+     );
+   }
+ 
++  if (record.strategy !== undefined) {
++    normalizedDefinition.strategy = expectFunction(
++      record.strategy,
++      `${message} Expected "compaction.strategy" to be a function.`,
++    );
++  }
++
+   if (record.threshold !== undefined) {
+     const threshold = record.threshold;
+ 
+diff --git c/packages/eve/src/public/index.ts w/packages/eve/src/public/index.ts
+index 0ed3dd3..7bedd6c 100644
+--- c/packages/eve/src/public/index.ts
++++ w/packages/eve/src/public/index.ts
+@@ -1,5 +1,7 @@
+ export {
+   type AgentCompactionDefinition,
++  type AgentCompactionStrategy,
++  type AgentCompactionStrategyInput,
+   type AgentDefinition,
+   type AgentExperimentalDefinition,
+   type AgentLimitsDefinition,
+diff --git c/packages/eve/src/runtime/resolve/values.ts w/packages/eve/src/runtime/resolve/values.ts
+index 4aa4bd7..c7f26a1 100644
+--- c/packages/eve/src/runtime/resolve/values.ts
++++ w/packages/eve/src/runtime/resolve/values.ts
+@@ -149,6 +149,7 @@ export type StaticAgentConfigFacts = Omit<
+   readonly compaction: {
+     readonly model?: InternalAgentModelDefinition;
+     readonly thresholdPercent?: number;
++    readonly strategy?: ModuleSourceRef;
+   };
+   readonly dynamicModel?: ModuleSourceRef;
+   readonly experimental?: { readonly workflow?: AgentWorkflowDefinition };
+@@ -1004,6 +1005,7 @@ export function resolveAgentConfig(
+ ): ResolvedAgentDefinition {
+   let approval: ResolvedAgentDefinition["approval"];
+   let compactionStrategy: NonNullable<ResolvedAgentDefinition["experimental"]>["compaction"];
++  let legacyStrategy: import("#shared/agent-definition.js").AgentCompactionStrategy | undefined;
+   let liveModelId: string | undefined;
+   let compactionLiveModelId: string | undefined;
+   let dynamicModelDef: PublicAgentDynamicModelDefinition | undefined;
+@@ -1018,6 +1020,7 @@ export function resolveAgentConfig(
+     );
+     approval = authored.approval;
+     compactionStrategy = authored.experimental?.compaction;
++    legacyStrategy = authored.compaction?.strategy;
+     const toLive = (v: unknown) =>
+       isDefinedModel(v) || isRuntimeLanguageModel(v) ? registerLiveRuntimeModel(v) : undefined;
+     if (facts.model?.source !== undefined) liveModelId = toLive(authored.model);
+@@ -1046,6 +1049,8 @@ export function resolveAgentConfig(
+     ...(approval !== undefined && { approval }),
+     ...(facts.build !== undefined && { build: facts.build }),
+     compaction: {
++      ...(legacyStrategy !== undefined && { legacyStrategy }),
++      ...(facts.compaction.strategy !== undefined && { strategy: sourceRefOf(facts.compaction.strategy) }),
+       ...(facts.compaction.model !== undefined && {
+         model: withLive(facts.compaction.model, compactionLiveModelId),
+       }),
+diff --git c/packages/eve/src/runtime/sessions/session-agent.ts w/packages/eve/src/runtime/sessions/session-agent.ts
+index a6f6368..87273a7 100644
+--- c/packages/eve/src/runtime/sessions/session-agent.ts
++++ w/packages/eve/src/runtime/sessions/session-agent.ts
+@@ -12,6 +12,7 @@ import type { RuntimeSandboxRegistry } from "#runtime/sandbox/registry.js";
+ import type { ResolvedConnectionDefinition } from "#shared/resolved-connection.js";
+ import type { SandboxPreparedArtifactsManifest } from "#shared/sandbox-prepared-artifacts.js";
+ import type {
++  AgentCompactionStrategy,
+   AgentReasoningDefinition,
+   AgentWorkflowRetentionDefinition,
+   SessionUsageLimit,
+@@ -20,6 +21,7 @@ import type { WorkflowAgentMetadata } from "#tools/workflow-definition.js";
+ 
+ export interface SessionAgentSettings {
+   readonly compaction?: {
++    readonly legacyStrategy?: AgentCompactionStrategy;
+     readonly model?: RuntimeModelReference;
+     readonly thresholdPercent?: number;
+   };
+diff --git c/packages/eve/src/runtime/subagents/dynamic-agent-config.ts w/packages/eve/src/runtime/subagents/dynamic-agent-config.ts
+index 30d8279..7247fb5 100644
+--- c/packages/eve/src/runtime/subagents/dynamic-agent-config.ts
++++ w/packages/eve/src/runtime/subagents/dynamic-agent-config.ts
+@@ -60,6 +60,9 @@ export async function normalizeDynamicSubagentAgentConfig(input: {
+   if (isDynamicModelDefinition(definition.model)) {
+     throw new Error(`${message} The returned "model" must be static.`);
+   }
++  if (definition.compaction?.strategy !== undefined) {
++    throw new Error(`${message} A custom compaction strategy cannot be selected at runtime.`);
++  }
+   if (definition.limits?.sessionUsage !== undefined) {
+     throw new Error(
+       `${message} The "limits.sessionUsage" field cannot be selected at runtime; the root agent's \`sessionUsage\` applies.`,
+diff --git c/packages/eve/src/runtime/types.ts w/packages/eve/src/runtime/types.ts
+index b03910f..4c424cb 100644
+--- c/packages/eve/src/runtime/types.ts
++++ w/packages/eve/src/runtime/types.ts
+@@ -25,6 +25,8 @@ import type {
+ import type { NamedSkillDefinition } from "#shared/skill-definition.js";
+ import type {
+   AgentBuildDefinition,
++  AgentCompactionStrategy,
++  InternalAgentCompactionDefinition,
+   AgentExperimentalDefinition,
+   AgentLimitsDefinition,
+   InternalAgentDefinition,
+@@ -196,10 +198,11 @@ export type ResolvedDynamicSubagentDefinition = ResolvedDynamicSource;
+ 
+ type ResolvedAgentDefinitionBase = Omit<
+   InternalAgentDefinition,
+-  "approval" | "build" | "experimental" | "limits" | "model" | "source"
++  "approval" | "build" | "compaction" | "experimental" | "limits" | "model" | "source"
+ > & {
+   approval?: ApprovalPolicy;
+   build?: AgentBuildDefinition;
++  compaction?: InternalAgentCompactionDefinition & { readonly legacyStrategy?: AgentCompactionStrategy };
+   experimental?: AgentExperimentalDefinition;
+   limits?: AgentLimitsDefinition;
+   modelRouting?: ModelRouting;
+diff --git c/packages/eve/src/shared/agent-definition.ts w/packages/eve/src/shared/agent-definition.ts
+index 889e167..8e1ad10 100644
+--- c/packages/eve/src/shared/agent-definition.ts
++++ w/packages/eve/src/shared/agent-definition.ts
+@@ -1,4 +1,5 @@
+ import type { CompactionStrategy } from "#shared/compaction-strategy.js";
++import type { generateText, LanguageModel, ModelMessage, TelemetryOptions } from "ai";
+ import type { JsonObject } from "#shared/json.js";
+ import type { ApprovalPolicy } from "#approval/definition.js";
+ import type { ModuleSourceRef } from "#shared/source-ref.js";
+@@ -145,8 +146,42 @@ export type PublicAgentModelDefinition =
+   | PublicAgentStaticModelDefinition
+   | PublicAgentDynamicModelDefinition;
+ 
++/** Input passed to an authored conversation-compaction strategy. */
++export interface AgentCompactionStrategyInput {
++  readonly abortSignal?: AbortSignal;
++  /** Provider options that the active turn model will use after compaction. */
++  readonly continuationProviderOptions?: Parameters<typeof generateText>[0]["providerOptions"];
++  /** True for an explicit compaction request, even when the threshold has not been reached. */
++  readonly force: boolean;
++  readonly headers?: Record<string, string>;
++  readonly messages: readonly ModelMessage[];
++  readonly model: LanguageModel;
++  readonly providerOptions?: Parameters<typeof generateText>[0]["providerOptions"];
++  /** Current canonical agent instructions, supplied separately from message history. */
++  readonly system: string;
++  readonly telemetry?: TelemetryOptions;
++  readonly thresholdTokens: number;
++}
++
++/**
++ * Replaces the model-message history when conversation compaction runs.
++ *
++ * The function is loaded from `agent.ts` at runtime and is never persisted in
++ * durable session state.
++ */
++export type AgentCompactionStrategy = (
++  input: AgentCompactionStrategyInput,
++) => readonly ModelMessage[] | PromiseLike<readonly ModelMessage[]>;
++
+ export interface InternalAgentCompactionDefinition {
+   model?: InternalAgentModelDefinition;
++  /** Authored strategy location retained for runtime loading. */
++  strategy?: ModuleSourceRef;
++  /**
++   * Fraction of the primary model context window that triggers compaction.
++   *
++   * eve defaults to `0.9` when this is omitted.
++   */
+   thresholdPercent?: number;
+ }
+ 
+@@ -172,6 +207,8 @@ export interface PublicAgentCompactionDefinition {
+    * the turn for a sign-in, so it takes no `defineModel` value.
+    */
+   readonly model?: PublicAgentStaticModelDefinition;
++  /** Optional replacement for eve's built-in conversation compaction strategy. */
++  readonly strategy?: AgentCompactionStrategy;
+   /**
+    * Fraction of the primary model context window that triggers compaction.
+    *
+diff --git c/packages/eve/src/testing/kernel.ts w/packages/eve/src/testing/kernel.ts
+index 5220757..706accb 100644
+--- c/packages/eve/src/testing/kernel.ts
++++ w/packages/eve/src/testing/kernel.ts
+@@ -101,9 +101,10 @@ function testAgent(agent: TestKernelConfig["agent"]): SessionAgent {
+     get settings() {
+       return {
+         ...base.settings,
+-        ...((agent.compactionModel !== undefined || agent.thresholdPercent !== undefined) && {
++        ...((agent.compactionModel !== undefined || agent.thresholdPercent !== undefined || agent.legacyCompactionStrategy !== undefined) && {
+           compaction: {
+             ...base.settings.compaction,
++            legacyStrategy: agent.legacyCompactionStrategy,
+             ...(agent.compactionModel !== undefined && { model: agent.compactionModel }),
+             ...(agent.thresholdPercent !== undefined && {
+               thresholdPercent: agent.thresholdPercent,

@@ -11,11 +11,13 @@ export default defineEval({
     t.messageIncludes("BUILD_WORKFLOW_ALLOCATED_OK");
     t.calledTool("agent_builder__workflow_allocate", { count: 1 });
 
-    const ownerSwitch = await session.send("BUILD_WORKFLOW_OWNER_SWITCH", {
-      headers: { "x-fixture-principal": "fixture-other" },
-    });
+    // Eve binds each session to its opening principal. Use a second session
+    // to exercise the extension's owner check on the allocated workflow.
+    const otherOwnerOptions = { headers: { "x-fixture-principal": "fixture-other" } };
+    const otherOwner = await t.session(otherOwnerOptions);
+    const ownerSwitch = await otherOwner.send("BUILD_WORKFLOW_OWNER_SWITCH", otherOwnerOptions);
     ownerSwitch.expectOk();
-    t.messageIncludes("BUILD_OWNER_SWITCH_ISOLATED_OK");
+    ownerSwitch.messageIncludes("BUILD_OWNER_SWITCH_ISOLATED_OK");
 
     const pm = await session.send("BUILD_WORKFLOW_PM");
     pm.expectOk();

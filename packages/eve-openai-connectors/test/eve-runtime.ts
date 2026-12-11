@@ -5,7 +5,7 @@ type Transform = NonNullable<ConnectionToolCallDefinition["transformInput"]>;
 
 // Eve 1.x prunes private declarations; keep the carried runtime contract explicit.
 const runtime = await import(new URL(
-  "../node_modules/eve/dist/src/runtime/connections/mcp-client.js",
+  "../node_modules/eve/dist/src/connections/runtime/mcp-client.js",
   import.meta.url,
 ).href) as {
   projectConnectionToolNames(connection: ResolvedConnectionDefinition, names: readonly string[]): Map<string, string>;
@@ -21,7 +21,7 @@ const runtime = await import(new URL(
 
 export const { projectConnectionToolNames, executeWithTransform } = runtime;
 export const { passesToolFilter } = await import(new URL(
-  "../node_modules/eve/dist/src/runtime/connections/tool-filter.js",
+  "../node_modules/eve/dist/src/connections/runtime/tool-filter.js",
   import.meta.url,
 ).href) as {
   passesToolFilter(names: readonly string[], filter: ResolvedConnectionDefinition["tools"]): boolean;

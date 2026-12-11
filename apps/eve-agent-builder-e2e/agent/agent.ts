@@ -615,7 +615,7 @@ const model = mockModel(async (request) => {
     try { output = JSON.parse(match.body ?? ""); } catch { /* plain text result */ }
     return { ...result, name, output };
   });
-  if (pending) return { toolCalls: [{ name: "task_wait", input: {} }] };
+  if (pending) return { toolCalls: [{ name: "eve__task_wait", input: {} }] };
   const response = await respond({ ...request, toolResults });
   if (typeof response === "string" || response.toolCalls === undefined) return response;
   return {

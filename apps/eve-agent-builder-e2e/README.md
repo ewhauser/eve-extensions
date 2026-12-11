@@ -1,4 +1,4 @@
-# eve-agent-builder Eve 1.9.0 fixture
+# eve-agent-builder Eve 1.11.0 fixture
 
 This private workspace app is the PR 03 and PR 04 built-host proof. It declares PM,
 implementor, QA, test-runner, and active-runner subagents explicitly; mounts
@@ -29,10 +29,10 @@ fresh children whose model call IDs intentionally recur, refuses unverified
 publication, publishes on host-verified authenticated input, and proves
 current-turn get/direct-run plus next-turn roster visibility.
 
-The workspace installs `eve@1.9.0` with the repository's tracked Eve patch,
+The workspace installs `eve@1.11.0` with the repository's tracked Eve patch,
 so these built-host evals are evidence for that exact workspace runtime. The
-unmodified Eve 1.9.0 baseline is tag commit
-`daecaab77378349733e1585deb88f60e69c4e894`; the fixture does not represent
+unmodified Eve 1.11.0 baseline is tag commit
+`4086132dfefa40f8dab5657af7ccd7f6f6015f8d`; the fixture does not represent
 an unpatched binary run when invoked from this workspace.
 
 Bootstrap credentials necessarily cross Eve's model-mediated tool/message
@@ -41,7 +41,7 @@ command completion, but cannot guarantee that an interrupted process or other
 host instrumentation never observed the credential. Production hosts must
 treat those transcripts as secret-bearing.
 
-Eve 1.9.0 `ask_question` answers are ordinary tool results and cannot authorize
+Eve 1.11.0 `ask_question` answers are ordinary tool results and cannot authorize
 a later capability call. Consequential authorization is instead composed onto
 the real lowered tool approval and backed by exact scoped, single-use store
 state. The local Workflow runtime accepted but did not settle the attempted
@@ -51,4 +51,4 @@ successful grants. These deterministic tests establish lifecycle and
 containment behavior; they do not claim live-model obedience.
 
 Multi-turn evals create an explicit `t.session()` and send follow-up turns through
-that session. In Eve 1.9.0, each `t.send()` creates a new session.
+that session. In Eve 1.11.0, each `t.send()` creates a new session.
