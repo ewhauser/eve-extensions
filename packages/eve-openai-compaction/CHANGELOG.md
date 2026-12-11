@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.4.0](https://github.com/ewhauser/eve-extensions/compare/eve-openai-compaction-v0.3.0...eve-openai-compaction-v0.4.0) (2026-12-11)
+
+
+### Features
+
+* support Eve 1.11.0 ([#156](https://github.com/ewhauser/eve-extensions/issues/156)) ([7d65b3e](https://github.com/ewhauser/eve-extensions/commit/7d65b3e43563092d2ec3c1212d0ccdcb1d1fd627))
+* support Eve 1.5.0 ([#153](https://github.com/ewhauser/eve-extensions/issues/153)) ([aa07b31](https://github.com/ewhauser/eve-extensions/commit/aa07b312d796cad3eb11a95b05abf072d1e22cdc))
+* support Eve 1.9.0 ([#155](https://github.com/ewhauser/eve-extensions/issues/155)) ([eab631e](https://github.com/ewhauser/eve-extensions/commit/eab631e82c3244331c2cbed495069dc24897bcf2))
+
 ## [0.3.0](https://github.com/ewhauser/eve-extensions/compare/eve-openai-compaction-v0.2.7...eve-openai-compaction-v0.3.0) (2026-11-21)
 
 
