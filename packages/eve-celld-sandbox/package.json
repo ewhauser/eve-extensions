@@ -44,9 +44,9 @@
     "@types/node": "catalog:",
     "agentfs-sdk": "0.6.4",
     "ai": "catalog:",
-    "esbuild": "0.25.12",
+    "esbuild": "0.27.7",
     "eve": "catalog:",
-    "just-bash": "3.4.2",
+    "just-bash": "3.6.0",
     "tsx": "4.23.13",
     "typescript": "catalog:"
   },
