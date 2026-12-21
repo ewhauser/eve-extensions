@@ -7,8 +7,8 @@ catalog:
   "@aws-sdk/client-lambda-microvms": 3.1116.0
   "@types/node": ^26.1.2
   "@typescript/typescript6": ^6.0.2
-  ai: ^7.0.137
-  eve: 1.11.0
+  ai: ^7.1.4
+  eve: 1.16.0
   typescript: ^7.0.2
   vitest: ^4.1.11
   zod: ^4.6.6
@@ -25,13 +25,13 @@ allowBuilds:
 minimumReleaseAge: 1440
 
 minimumReleaseAgeExclude:
-  - eve@1.11.0
+  - eve@1.16.0
 
 overrides:
   # Fix the high-severity advisories reported by the CI audit.
   "undici@^7.0.0": 7.30.1
   source-map-js: 1.2.2
-  vite: 7.3.7
+  vite: 8.3.7
 
 patchedDependencies:
-  eve@1.11.0: patches/eve@1.11.0.patch
+  eve@1.16.0: patches/eve@1.16.0.patch

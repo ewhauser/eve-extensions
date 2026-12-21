@@ -6,7 +6,7 @@ const discovery = JSON.parse(
 );
 const entry = readFileSync(new URL("compile/agent-entry.mjs", output), "utf8");
 // Read the emitted graph without importing its authored modules.
-const serialized = /^export const agentEntry = createAgentEntry\((.*)\);$/m.exec(entry)?.[1];
+const serialized = /^export const agentEntryData = (.*);$/m.exec(entry)?.[1];
 if (serialized === undefined) throw new Error("Missing Eve compiled agent entry data");
 const { hostMetadata, nodes } = JSON.parse(serialized);
 
@@ -96,4 +96,4 @@ for (const name of expectedChildren) {
 if (failures.length > 0) {
   throw new Error(`Built host isolation verification failed:\n- ${failures.join("\n- ")}`);
 }
-console.log(`Verified Eve 1.11.0 compiled isolation for ${expectedChildren.join(", ")}.`);
+console.log(`Verified Eve 1.16.0 compiled isolation for ${expectedChildren.join(", ")}.`);

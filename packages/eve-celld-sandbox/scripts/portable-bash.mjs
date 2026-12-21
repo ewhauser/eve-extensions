@@ -1,10 +1,10 @@
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 
-// just-bash 3.4.2's public Bash.exec loses the distinction between a normal
+// just-bash 3.6.0's public Bash.exec loses the distinction between a normal
 // shell exit and an interpreter failure. The transactional host needs it.
 // This build-only patch rethrows the seven typed ExecutionLimitError result
-// conversions, plus stack/cleanup failures. No upstream package is edited.
+// conversions, plus lexer, stack, and cleanup failures. No upstream package is edited.
 // The digest and exact occurrence counts make an upgrade fail closed.
 export const portableBash = {
   name: "celld-just-bash-failure-semantics",
@@ -16,7 +16,7 @@ export const portableBash = {
         const digest = createHash("sha256").update(source).digest("hex");
         if (
           digest !==
-          "6390563a926e5018d5bc2e8b824ae1b13b87bdd3ed31857bacef31b3c100f224"
+          "38f1ad1e3283980ecdf68cede8a4eed028c6dff6e8c31793dec1e0af529c446e"
         )
           throw new Error(
             "just-bash portable bundle changed; review the failure-semantics patch before upgrading",
@@ -32,13 +32,13 @@ export const portableBash = {
           7,
         );
         replace(
-          "if(y instanceof RangeError)return l(",
-          "if(y instanceof RangeError)throw y;if(false)return l(",
+          "if(w instanceof RangeError)return a(",
+          "if(w instanceof RangeError)throw w;if(false)return a(",
           1,
         );
         replace(
-          "if(y instanceof ye)return l(",
-          "if(y instanceof ye)throw y;if(false)return l(",
+          "if(w instanceof In)return a(",
+          "if(w instanceof In)throw w;if(false)return a(",
           1,
         );
         replace(
