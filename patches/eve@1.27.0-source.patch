@@ -1361,14 +1361,14 @@ index 9787bb4..6402ee4 100644
      throw new Error(
        `${message} The "limits.sessionUsage" field cannot be selected at runtime; the root agent's \`sessionUsage\` applies.`,
 diff --git a/packages/eve/src/testing/bare-core-session.ts b/packages/eve/src/testing/bare-core-session.ts
-index 4f4ef3a..3b95395 100644
+index 4f4ef3a..fe54c97 100644
 --- a/packages/eve/src/testing/bare-core-session.ts
 +++ b/packages/eve/src/testing/bare-core-session.ts
-@@ -407,6 +407,7 @@ export function createBareStepRunner({
-     ...config,
+@@ -408,6 +408,7 @@ export function createBareStepRunner({
      hitl: config.hitl ?? harness.hitl ?? defaultHitlHandlers,
      defaultSettings: {
-+      legacyCompactionStrategy: agent.legacyCompactionStrategy,
        ...(agent !== undefined && {
++        legacyCompactionStrategy: agent.legacyCompactionStrategy,
          compactionModel: agent.compactionModel,
          reasoning: agent.reasoning,
+         thresholdPercent: agent.thresholdPercent,
