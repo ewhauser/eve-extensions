@@ -41,7 +41,7 @@ overrides:
   vite: 8.3.7
 
 patchedDependencies:
-  eve@1.27.0: 1bde9441aafa432748cc9df91adf381480fe886c4ad70a845454664d6bb45255
+  eve@1.27.0: df79050a6ba6fb8079e71ad8c6247d19b700250e93b0cd8697a2e836cd19bc16
 
 importers:
 
@@ -51,7 +51,7 @@ importers:
     dependencies:
       eve:
         specifier: 'catalog:'
-        version: 1.27.0(patch_hash=1bde9441aafa432748cc9df91adf381480fe886c4ad70a845454664d6bb45255)(ai@7.1.10(zod@4.6.7))(just-bash@3.6.0)(vite@8.3.7(@types/node@26.2.0)(esbuild@0.28.1)(tsx@4.23.13)(yaml@2.9.1))
+        version: 1.27.0(patch_hash=df79050a6ba6fb8079e71ad8c6247d19b700250e93b0cd8697a2e836cd19bc16)(ai@7.1.10(zod@4.6.7))(just-bash@3.6.0)(vite@8.3.7(@types/node@26.2.0)(esbuild@0.28.1)(tsx@4.23.13)(yaml@2.9.1))
       eve-agent-builder:
         specifier: workspace:*
         version: link:../../packages/eve-agent-builder
@@ -76,7 +76,7 @@ importers:
         version: 3.1116.0
       eve:
         specifier: 'catalog:'
-        version: 1.27.0(patch_hash=1bde9441aafa432748cc9df91adf381480fe886c4ad70a845454664d6bb45255)(ai@7.1.10(zod@4.6.7))(just-bash@3.6.0)(vite@8.3.7(@types/node@26.2.0)(esbuild@0.28.1)(tsx@4.23.13)(yaml@2.9.1))
+        version: 1.27.0(patch_hash=df79050a6ba6fb8079e71ad8c6247d19b700250e93b0cd8697a2e836cd19bc16)(ai@7.1.10(zod@4.6.7))(just-bash@3.6.0)(vite@8.3.7(@types/node@26.2.0)(esbuild@0.28.1)(tsx@4.23.13)(yaml@2.9.1))
       eve-aws-lambda-microvms:
         specifier: workspace:*
         version: link:../../packages/eve-aws-lambda-microvms
@@ -95,7 +95,7 @@ importers:
         version: 7.1.10(zod@4.6.7)
       eve:
         specifier: 'catalog:'
-        version: 1.27.0(patch_hash=1bde9441aafa432748cc9df91adf381480fe886c4ad70a845454664d6bb45255)(ai@7.1.10(zod@4.6.7))(just-bash@3.6.0)(vite@8.3.7(@types/node@26.2.0)(esbuild@0.28.1)(tsx@4.23.13)(yaml@2.9.1))
+        version: 1.27.0(patch_hash=df79050a6ba6fb8079e71ad8c6247d19b700250e93b0cd8697a2e836cd19bc16)(ai@7.1.10(zod@4.6.7))(just-bash@3.6.0)(vite@8.3.7(@types/node@26.2.0)(esbuild@0.28.1)(tsx@4.23.13)(yaml@2.9.1))
       eve-celld-sandbox:
         specifier: workspace:*
         version: link:../../packages/eve-celld-sandbox
@@ -121,7 +121,7 @@ importers:
         version: 26.2.0
       eve:
         specifier: 'catalog:'
-        version: 1.27.0(patch_hash=1bde9441aafa432748cc9df91adf381480fe886c4ad70a845454664d6bb45255)(ai@7.1.10(zod@4.6.7))(just-bash@3.6.0)(vite@8.3.7(@types/node@26.2.0)(esbuild@0.28.1)(tsx@4.23.13)(yaml@2.9.1))
+        version: 1.27.0(patch_hash=df79050a6ba6fb8079e71ad8c6247d19b700250e93b0cd8697a2e836cd19bc16)(ai@7.1.10(zod@4.6.7))(just-bash@3.6.0)(vite@8.3.7(@types/node@26.2.0)(esbuild@0.28.1)(tsx@4.23.13)(yaml@2.9.1))
       typescript:
         specifier: 'catalog:'
         version: 7.0.2
@@ -161,7 +161,7 @@ importers:
         version: 7.1.10(zod@4.6.7)
       eve:
         specifier: 'catalog:'
-        version: 1.27.0(patch_hash=1bde9441aafa432748cc9df91adf381480fe886c4ad70a845454664d6bb45255)(ai@7.1.10(zod@4.6.7))(just-bash@3.6.0)(vite@8.3.7(@types/node@26.2.0)(esbuild@0.28.1)(tsx@4.23.13)(yaml@2.9.1))
+        version: 1.27.0(patch_hash=df79050a6ba6fb8079e71ad8c6247d19b700250e93b0cd8697a2e836cd19bc16)(ai@7.1.10(zod@4.6.7))(just-bash@3.6.0)(vite@8.3.7(@types/node@26.2.0)(esbuild@0.28.1)(tsx@4.23.13)(yaml@2.9.1))
       tsx:
         specifier: ^4.23.13
         version: 4.23.13
@@ -198,7 +198,7 @@ importers:
         version: 0.27.7
       eve:
         specifier: 'catalog:'
-        version: 1.27.0(patch_hash=1bde9441aafa432748cc9df91adf381480fe886c4ad70a845454664d6bb45255)(ai@7.1.10(zod@4.6.7))(just-bash@3.6.0)(vite@8.3.7(@types/node@26.2.0)(esbuild@0.27.7)(tsx@4.23.13)(yaml@2.9.1))
+        version: 1.27.0(patch_hash=df79050a6ba6fb8079e71ad8c6247d19b700250e93b0cd8697a2e836cd19bc16)(ai@7.1.10(zod@4.6.7))(just-bash@3.6.0)(vite@8.3.7(@types/node@26.2.0)(esbuild@0.27.7)(tsx@4.23.13)(yaml@2.9.1))
       just-bash:
         specifier: 3.6.0
         version: 3.6.0
@@ -222,7 +222,7 @@ importers:
         version: 7.1.10(zod@4.6.7)
       eve:
         specifier: 'catalog:'
-        version: 1.27.0(patch_hash=1bde9441aafa432748cc9df91adf381480fe886c4ad70a845454664d6bb45255)(ai@7.1.10(zod@4.6.7))(just-bash@3.6.0)(vite@8.3.7(@types/node@26.2.0)(esbuild@0.28.1)(tsx@4.23.13)(yaml@2.9.1))
+        version: 1.27.0(patch_hash=df79050a6ba6fb8079e71ad8c6247d19b700250e93b0cd8697a2e836cd19bc16)(ai@7.1.10(zod@4.6.7))(just-bash@3.6.0)(vite@8.3.7(@types/node@26.2.0)(esbuild@0.28.1)(tsx@4.23.13)(yaml@2.9.1))
       typescript:
         specifier: 'catalog:'
         version: 7.0.2
@@ -241,7 +241,7 @@ importers:
         version: 26.2.0
       eve:
         specifier: 'catalog:'
-        version: 1.27.0(patch_hash=1bde9441aafa432748cc9df91adf381480fe886c4ad70a845454664d6bb45255)(ai@7.1.10(zod@4.6.7))(just-bash@3.6.0)(vite@8.3.7(@types/node@26.2.0)(esbuild@0.28.1)(tsx@4.23.13)(yaml@2.9.1))
+        version: 1.27.0(patch_hash=df79050a6ba6fb8079e71ad8c6247d19b700250e93b0cd8697a2e836cd19bc16)(ai@7.1.10(zod@4.6.7))(just-bash@3.6.0)(vite@8.3.7(@types/node@26.2.0)(esbuild@0.28.1)(tsx@4.23.13)(yaml@2.9.1))
       typescript:
         specifier: 'catalog:'
         version: 7.0.2
@@ -260,7 +260,7 @@ importers:
         version: 26.2.0
       eve:
         specifier: 'catalog:'
-        version: 1.27.0(patch_hash=1bde9441aafa432748cc9df91adf381480fe886c4ad70a845454664d6bb45255)(ai@7.1.10(zod@4.6.7))(just-bash@3.6.0)(vite@8.3.7(@types/node@26.2.0)(esbuild@0.28.1)(tsx@4.23.13)(yaml@2.9.1))
+        version: 1.27.0(patch_hash=df79050a6ba6fb8079e71ad8c6247d19b700250e93b0cd8697a2e836cd19bc16)(ai@7.1.10(zod@4.6.7))(just-bash@3.6.0)(vite@8.3.7(@types/node@26.2.0)(esbuild@0.28.1)(tsx@4.23.13)(yaml@2.9.1))
       typescript:
         specifier: 'catalog:'
         version: 7.0.2
@@ -279,7 +279,7 @@ importers:
         version: 26.2.0
       eve:
         specifier: 'catalog:'
-        version: 1.27.0(patch_hash=1bde9441aafa432748cc9df91adf381480fe886c4ad70a845454664d6bb45255)(ai@7.1.10(zod@4.6.7))(just-bash@3.6.0)(vite@8.3.7(@types/node@26.2.0)(esbuild@0.28.1)(tsx@4.23.13)(yaml@2.9.1))
+        version: 1.27.0(patch_hash=df79050a6ba6fb8079e71ad8c6247d19b700250e93b0cd8697a2e836cd19bc16)(ai@7.1.10(zod@4.6.7))(just-bash@3.6.0)(vite@8.3.7(@types/node@26.2.0)(esbuild@0.28.1)(tsx@4.23.13)(yaml@2.9.1))
       eve-openai-connectors:
         specifier: workspace:*
         version: link:../eve-openai-connectors
@@ -301,7 +301,7 @@ importers:
         version: 26.2.0
       eve:
         specifier: 'catalog:'
-        version: 1.27.0(patch_hash=1bde9441aafa432748cc9df91adf381480fe886c4ad70a845454664d6bb45255)(ai@7.1.10(zod@4.6.7))(just-bash@3.6.0)(vite@8.3.7(@types/node@26.2.0)(esbuild@0.28.1)(tsx@4.23.13)(yaml@2.9.1))
+        version: 1.27.0(patch_hash=df79050a6ba6fb8079e71ad8c6247d19b700250e93b0cd8697a2e836cd19bc16)(ai@7.1.10(zod@4.6.7))(just-bash@3.6.0)(vite@8.3.7(@types/node@26.2.0)(esbuild@0.28.1)(tsx@4.23.13)(yaml@2.9.1))
       typescript:
         specifier: 'catalog:'
         version: 7.0.2
@@ -320,7 +320,7 @@ importers:
         version: 26.2.0
       eve:
         specifier: 'catalog:'
-        version: 1.27.0(patch_hash=1bde9441aafa432748cc9df91adf381480fe886c4ad70a845454664d6bb45255)(ai@7.1.10(zod@4.6.7))(just-bash@3.6.0)(vite@8.3.7(@types/node@26.2.0)(esbuild@0.28.1)(tsx@4.23.13)(yaml@2.9.1))
+        version: 1.27.0(patch_hash=df79050a6ba6fb8079e71ad8c6247d19b700250e93b0cd8697a2e836cd19bc16)(ai@7.1.10(zod@4.6.7))(just-bash@3.6.0)(vite@8.3.7(@types/node@26.2.0)(esbuild@0.28.1)(tsx@4.23.13)(yaml@2.9.1))
       typescript:
         specifier: 'catalog:'
         version: 7.0.2
@@ -342,7 +342,7 @@ importers:
         version: 7.1.10(zod@4.6.7)
       eve:
         specifier: 'catalog:'
-        version: 1.27.0(patch_hash=1bde9441aafa432748cc9df91adf381480fe886c4ad70a845454664d6bb45255)(ai@7.1.10(zod@4.6.7))(just-bash@3.6.0)(vite@8.3.7(@types/node@26.2.0)(esbuild@0.28.1)(tsx@4.23.13)(yaml@2.9.1))
+        version: 1.27.0(patch_hash=df79050a6ba6fb8079e71ad8c6247d19b700250e93b0cd8697a2e836cd19bc16)(ai@7.1.10(zod@4.6.7))(just-bash@3.6.0)(vite@8.3.7(@types/node@26.2.0)(esbuild@0.28.1)(tsx@4.23.13)(yaml@2.9.1))
       typescript:
         specifier: 'catalog:'
         version: 7.0.2
@@ -3253,7 +3253,7 @@ snapshots:
     dependencies:
       '@types/estree': 1.0.9
 
-  eve@1.27.0(patch_hash=1bde9441aafa432748cc9df91adf381480fe886c4ad70a845454664d6bb45255)(ai@7.1.10(zod@4.6.7))(just-bash@3.6.0)(vite@8.3.7(@types/node@26.2.0)(esbuild@0.27.7)(tsx@4.23.13)(yaml@2.9.1)):
+  eve@1.27.0(patch_hash=df79050a6ba6fb8079e71ad8c6247d19b700250e93b0cd8697a2e836cd19bc16)(ai@7.1.10(zod@4.6.7))(just-bash@3.6.0)(vite@8.3.7(@types/node@26.2.0)(esbuild@0.27.7)(tsx@4.23.13)(yaml@2.9.1)):
     dependencies:
       '@opentelemetry/api': 1.9.0
       ai: 7.1.10(zod@4.6.7)
@@ -3264,7 +3264,7 @@ snapshots:
       just-bash: 3.6.0
       vite: 8.3.7(@types/node@26.2.0)(esbuild@0.27.7)(tsx@4.23.13)(yaml@2.9.1)
 
-  eve@1.27.0(patch_hash=1bde9441aafa432748cc9df91adf381480fe886c4ad70a845454664d6bb45255)(ai@7.1.10(zod@4.6.7))(just-bash@3.6.0)(vite@8.3.7(@types/node@26.2.0)(esbuild@0.28.1)(tsx@4.23.13)(yaml@2.9.1)):
+  eve@1.27.0(patch_hash=df79050a6ba6fb8079e71ad8c6247d19b700250e93b0cd8697a2e836cd19bc16)(ai@7.1.10(zod@4.6.7))(just-bash@3.6.0)(vite@8.3.7(@types/node@26.2.0)(esbuild@0.28.1)(tsx@4.23.13)(yaml@2.9.1)):
     dependencies:
       '@opentelemetry/api': 1.9.0
       ai: 7.1.10(zod@4.6.7)

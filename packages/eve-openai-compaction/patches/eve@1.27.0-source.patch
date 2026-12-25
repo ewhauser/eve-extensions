@@ -74,7 +74,7 @@ index 2eb7f5a..38d5a68 100644
    AgentLimitsDefinition,
    SessionUsageLimit,
 diff --git a/packages/eve/src/execution/compaction/step.test.ts b/packages/eve/src/execution/compaction/step.test.ts
-index 18f5c33..941c4ee 100644
+index 18f5c33..27c6d0e 100644
 --- a/packages/eve/src/execution/compaction/step.test.ts
 +++ b/packages/eve/src/execution/compaction/step.test.ts
 @@ -27,7 +27,7 @@ import type { SessionEvent } from "#protocol/session-event.js";
@@ -201,15 +201,6 @@ index 18f5c33..941c4ee 100644
  describe("compaction summary call", () => {
    it("fails the compaction it opened when its summary model doesn't resolve", async () => {
      vi.spyOn(console, "error").mockImplementation(() => {});
-@@ -1961,7 +2058,7 @@ describe("a compaction strategy and the built-in compaction below it", () => {
-     return contextStorage.run(new ContextContainer(), () =>
-       createBareStepRunner({
-         abortSignal: options.abortSignal,
--        agent: { compactionStrategy, model: { id: "summary-model" } },
-+        agent: { compactionStrategy, legacyCompactionStrategy, instructions: "You help Alice.\n\nPreserve policy.", model: { id: "summary-model" } },
-         compactOnly: true,
-         handleEvent: foldingHandler(async (event) => void options.events?.push(event)),
-         resolveModel: async () => model,
 diff --git a/packages/eve/src/execution/compaction/step.ts b/packages/eve/src/execution/compaction/step.ts
 index df5686e..d37cc05 100644
 --- a/packages/eve/src/execution/compaction/step.ts

@@ -131,7 +131,7 @@ index c95e05a..756ab40 100644
        if (options?.params?.cursor === undefined) {
          return {
 diff --git a/packages/eve/src/connections/runtime/mcp-client.ts b/packages/eve/src/connections/runtime/mcp-client.ts
-index e4b38a0..43c51ea 100644
+index e4b38a0..5feba96 100644
 --- a/packages/eve/src/connections/runtime/mcp-client.ts
 +++ b/packages/eve/src/connections/runtime/mcp-client.ts
 @@ -7,6 +7,8 @@ import {
@@ -143,7 +143,7 @@ index e4b38a0..43c51ea 100644
  import type { ResolvedConnectionDefinition } from "#compiler/types.js";
  import { holdCallerIdentity } from "#connections/runtime/identity-hold.js";
  import type { McpToolCatalogCache } from "#connections/runtime/mcp-tool-catalog-cache.js";
-@@ -303,53 +305,43 @@ export class McpConnectionClient implements ConnectionClient {
+@@ -303,53 +305,47 @@ export class McpConnectionClient implements ConnectionClient {
      }
      let result: unknown;
      try {
@@ -190,7 +190,13 @@ index e4b38a0..43c51ea 100644
 -          }
 -        }
 -        const execute = await this.#sdkTool(toolName, preloaded);
-+        const execute = await this.#sdkTool(toolName, options.expectedMetadata);
++        const catalog = await this.#connectedCatalog(toolName, options.expectedMetadata);
++        const client = catalog.client;
++        const onProgress = options.onProgress;
++        const progressClient = onProgress !== undefined && typeof client?.callTool === "function"
++          ? client
++          : undefined;
++        const execute = progressClient === undefined ? this.#sdkTool(catalog, toolName) : undefined;
          return await withMcpToolCallSpan({
            arguments: args,
            connectionName: this.#connection.connectionName,
@@ -199,11 +205,9 @@ index e4b38a0..43c51ea 100644
 +          execute: async () => {
 +            const send = async (input: Record<string, unknown>) => {
 +              resolvedArgs = input;
-+              const client = this.#client;
-+              const onProgress = options.onProgress;
-+              if (onProgress !== undefined && typeof client?.callTool === "function") {
++              if (onProgress !== undefined && progressClient !== undefined) {
 +                options.abortSignal?.throwIfAborted();
-+                return await client.callTool({
++                return await progressClient.callTool({
 +                  arguments: input,
 +                  name: toolName,
 +                  options: {
@@ -216,7 +220,7 @@ index e4b38a0..43c51ea 100644
 +                  },
 +                });
 +              }
-+              return await execute(input, { abortSignal: options.abortSignal } as never);
++              return await execute!(input, { abortSignal: options.abortSignal } as never);
 +            };
 +            if (resolvedArgs !== undefined) return await send(resolvedArgs);
 +            return await executeWithTransform(
@@ -230,7 +234,7 @@ index e4b38a0..43c51ea 100644
            protocolVersion: this.#client?.initializeResult?.protocolVersion,
            toolName,
          });
-@@ -400,26 +392,12 @@ export class McpConnectionClient implements ConnectionClient {
+@@ -400,38 +396,33 @@ export class McpConnectionClient implements ConnectionClient {
      return catalog;
    }
  
@@ -239,47 +243,55 @@ index e4b38a0..43c51ea 100644
 -    if (catalog.client !== undefined && catalog.client !== this.#client) {
 -      catalog = await this.#ensureToolCatalog(toolName);
 -    }
--    while (catalog.client === undefined || catalog.client !== this.#client) {
--      const client = await this.connect();
--      if (this.#catalog === catalog) {
--        catalog.client = client;
--      } else {
--        catalog = await this.#ensureToolCatalog(toolName);
--      }
--    }
--    return catalog.client;
--  }
--
--  async #sdkTool(toolName: string, preloaded?: McpToolCatalog) {
--    let catalog = preloaded ?? (await this.#ensureToolCatalog(toolName));
-+  async #sdkTool(toolName: string, expectedMetadata?: ConnectionToolMetadata) {
++  async #connectedCatalog(toolName: string, expectedMetadata?: ConnectionToolMetadata) {
 +    const load = () =>
 +      expectedMetadata === undefined ? this.#ensureToolCatalog(toolName) : this.#loadLiveTools(true);
 +    let catalog = await load();
-     if (catalog.tools !== undefined && catalog.client !== this.#client) {
--      catalog = await this.#ensureToolCatalog(toolName);
-+      catalog = await load();
-     }
-     while (catalog.tools === undefined || catalog.client !== this.#client) {
+     while (catalog.client === undefined || catalog.client !== this.#client) {
        const client = await this.connect();
-@@ -429,7 +407,15 @@ export class McpConnectionClient implements ConnectionClient {
-           tools: catalog.metadata as ListToolsResult["tools"],
-         }) as ToolSet;
+       if (this.#catalog === catalog) {
+         catalog.client = client;
        } else {
 -        catalog = await this.#ensureToolCatalog(toolName);
 +        catalog = await load();
-+      }
-+    }
+       }
+     }
+-    return catalog.client;
 +    if (expectedMetadata !== undefined) {
 +      const current = catalog.metadata.find((tool) => tool.name === toolName);
 +      if (current === undefined || !sameToolMetadata(current, expectedMetadata)) {
 +        throw new Error(
 +          `Tool "${toolName}" in connection "${this.#connection.connectionName}" changed or was removed after discovery. Search the connection again.`,
 +        );
-       }
-     }
++      }
++    }
++    return catalog;
+   }
+ 
+-  async #sdkTool(toolName: string, preloaded?: McpToolCatalog) {
+-    let catalog = preloaded ?? (await this.#ensureToolCatalog(toolName));
+-    if (catalog.tools !== undefined && catalog.client !== this.#client) {
+-      catalog = await this.#ensureToolCatalog(toolName);
+-    }
+-    while (catalog.tools === undefined || catalog.client !== this.#client) {
+-      const client = await this.connect();
+-      if (this.#catalog === catalog) {
+-        catalog.client = client;
+-        catalog.tools = client.toolsFromDefinitions({
+-          tools: catalog.metadata as ListToolsResult["tools"],
+-        }) as ToolSet;
+-      } else {
+-        catalog = await this.#ensureToolCatalog(toolName);
+-      }
+-    }
++  #sdkTool(catalog: McpToolCatalog, toolName: string) {
++    catalog.tools ??= catalog.client!.toolsFromDefinitions({
++      tools: catalog.metadata as ListToolsResult["tools"],
++    }) as ToolSet;
      const execute = catalog.tools[toolName]?.execute;
-@@ -536,6 +522,10 @@ export class McpConnectionClient implements ConnectionClient {
+     if (execute === undefined) {
+       throw new Error(
+@@ -536,6 +527,10 @@ export class McpConnectionClient implements ConnectionClient {
      const client = await this.connect();
      const listedTools = await this.#listAllTools(client);
  
@@ -290,7 +302,7 @@ index e4b38a0..43c51ea 100644
      const providedArgumentNames = Object.keys(this.#connection.toolCall?.providedArguments ?? {});
      const projectedTools = listedTools.map((tool) => ({
        ...tool,
-@@ -548,6 +538,7 @@ export class McpConnectionClient implements ConnectionClient {
+@@ -548,6 +543,7 @@ export class McpConnectionClient implements ConnectionClient {
        ...(t.annotations !== undefined && { annotations: t.annotations as Record<string, unknown> }),
        description: t.description ?? "",
        inputSchema: (t.inputSchema ?? {}) as Record<string, unknown>,
@@ -298,7 +310,7 @@ index e4b38a0..43c51ea 100644
        name: t.name,
        ...("outputSchema" in t &&
          t.outputSchema !== undefined && {
-@@ -863,3 +854,84 @@ async function resolveHeaderValue(
+@@ -863,3 +859,84 @@ async function resolveHeaderValue(
    }
    return await value;
  }
@@ -652,7 +664,7 @@ index c8dec45..b1c7a5f 100644
    });
  }
 diff --git a/packages/eve/src/execution/compaction/step.test.ts b/packages/eve/src/execution/compaction/step.test.ts
-index 18f5c33..941c4ee 100644
+index 18f5c33..27c6d0e 100644
 --- a/packages/eve/src/execution/compaction/step.test.ts
 +++ b/packages/eve/src/execution/compaction/step.test.ts
 @@ -27,7 +27,7 @@ import type { SessionEvent } from "#protocol/session-event.js";
@@ -779,15 +791,6 @@ index 18f5c33..941c4ee 100644
  describe("compaction summary call", () => {
    it("fails the compaction it opened when its summary model doesn't resolve", async () => {
      vi.spyOn(console, "error").mockImplementation(() => {});
-@@ -1961,7 +2058,7 @@ describe("a compaction strategy and the built-in compaction below it", () => {
-     return contextStorage.run(new ContextContainer(), () =>
-       createBareStepRunner({
-         abortSignal: options.abortSignal,
--        agent: { compactionStrategy, model: { id: "summary-model" } },
-+        agent: { compactionStrategy, legacyCompactionStrategy, instructions: "You help Alice.\n\nPreserve policy.", model: { id: "summary-model" } },
-         compactOnly: true,
-         handleEvent: foldingHandler(async (event) => void options.events?.push(event)),
-         resolveModel: async () => model,
 diff --git a/packages/eve/src/execution/compaction/step.ts b/packages/eve/src/execution/compaction/step.ts
 index df5686e..d37cc05 100644
 --- a/packages/eve/src/execution/compaction/step.ts
