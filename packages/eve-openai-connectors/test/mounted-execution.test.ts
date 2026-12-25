@@ -1,7 +1,7 @@
 import { describe, expect, test, vi } from "vitest";
 
 import { executeWithTransform } from "./eve-runtime.js";
-import type { ResolvedConnectionDefinition } from "../node_modules/eve/dist/src/runtime/types.js";
+import type { ResolvedConnectionDefinition } from "../node_modules/eve/dist/src/compiler/types.js";
 
 function connection(transformInput: NonNullable<NonNullable<ResolvedConnectionDefinition["toolCall"]>["transformInput"]>): ResolvedConnectionDefinition {
   return {

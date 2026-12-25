@@ -259,8 +259,8 @@ describe("stable runner capability registry", () => {
     });
     expect(Object.keys(lowered)).toEqual(["host_weather_read"]);
     expect(lowered.host_weather_read).not.toBe(realTool);
-    expect(lowered.host_weather_read?.inputSchema).toBe(realTool.inputSchema);
     const loweredTool = lowered.host_weather_read as typeof realTool;
+    expect(loweredTool.inputSchema).toBe(realTool.inputSchema);
     expect(loweredTool.approval).toBe(approval);
     await expect(
       loweredTool.execute({ city: "Denver" }, {} as never),

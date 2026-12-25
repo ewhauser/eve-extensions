@@ -1,10 +1,10 @@
-# Eve 1.11.0 compatibility patches
+# Eve 1.27.0 compatibility patches
 
-The workspace pins `eve@1.11.0`, upstream commit
-`4086132dfefa40f8dab5657af7ccd7f6f6015f8d` (tag `eve@1.11.0`).
+The workspace pins `eve@1.27.0`, upstream commit
+`bd0675e1ea9dce68eddf63a6c2763963d7da9b9c` (tag `eve@1.27.0`).
 
-`eve@1.11.0.patch` is the combined patch installed by pnpm. Its reviewable
-TypeScript equivalent is `eve@1.11.0-source.patch`, applied at the upstream
+`eve@1.27.0.patch` is the combined patch installed by pnpm. Its reviewable
+TypeScript equivalent is `eve@1.27.0-source.patch`, applied at the upstream
 repository root. It carries:
 
 - The `compaction.strategy` adapter retains the remote-only OpenAI endpoint and
