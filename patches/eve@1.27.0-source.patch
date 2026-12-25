@@ -19,78 +19,51 @@ index e356cb3..84dc62e 100644
  }
  
  /** Read-only session identity and lineage available to a response authorizer. */
-diff --git a/packages/eve/src/compiler/agent-config.ts b/packages/eve/src/compiler/agent-config.ts
-index 4a27637..42854e5 100644
---- a/packages/eve/src/compiler/agent-config.ts
-+++ b/packages/eve/src/compiler/agent-config.ts
-@@ -129,6 +129,7 @@ export async function compileAgentConfig(
+diff --git a/packages/eve/src/compiler/assemble-agent-config.ts b/packages/eve/src/compiler/assemble-agent-config.ts
+index d7b8246..b9b1f1a 100644
+--- a/packages/eve/src/compiler/assemble-agent-config.ts
++++ b/packages/eve/src/compiler/assemble-agent-config.ts
+@@ -158,12 +158,14 @@ export function assembleNodeConfig(
+     rawCompaction !== undefined &&
+     (rawCompaction.model !== undefined ||
+       rawCompaction.modelContextWindowTokens !== undefined ||
++      rawCompaction.strategy !== undefined ||
+       threshold !== undefined)
+       ? {
+           ...(rawCompaction.model !== undefined && { model: rawCompaction.model }),
+           ...(rawCompaction.modelContextWindowTokens !== undefined && {
+             modelContextWindowTokens: rawCompaction.modelContextWindowTokens,
+           }),
++          ...(rawCompaction.strategy !== undefined && { strategy: rawCompaction.strategy }),
+           ...(threshold !== undefined && { threshold }),
+         }
+       : undefined;
+diff --git a/packages/eve/src/compiler/build-manifest.integration.test.ts b/packages/eve/src/compiler/build-manifest.integration.test.ts
+index 25cfc39..e2b7b33 100644
+--- a/packages/eve/src/compiler/build-manifest.integration.test.ts
++++ b/packages/eve/src/compiler/build-manifest.integration.test.ts
+@@ -256,7 +256,7 @@ describe("buildStaticManifest end-to-end", () => {
+       files: {
+         "agent/agent.ts": [
+           'import { defineAgent } from "eve";',
+-          'export default defineAgent({ model: "openai/gpt-5.4-thinking", compaction: { model: "openai/gpt-5.4", threshold: 70 } });',
++          'export default defineAgent({ model: "openai/gpt-5.4-thinking", compaction: { model: "openai/gpt-5.4", threshold: 70, strategy: () => [] } });',
+         ].join("\n"),
+         "agent/instructions.md": "Compaction test.\n",
        },
-     }),
-     compaction: {
-+      ...(def.compaction?.strategy !== undefined && { strategy: configSource }),
-       ...(compactionModel !== undefined && { model: stripRouting(compactionModel) }),
-       ...(def.compaction?.threshold !== undefined && {
-         thresholdPercent: def.compaction.threshold,
-diff --git a/packages/eve/src/compiler/build-agent-graph.test.ts b/packages/eve/src/compiler/build-agent-graph.test.ts
-index 1826448..988349a 100644
---- a/packages/eve/src/compiler/build-agent-graph.test.ts
-+++ b/packages/eve/src/compiler/build-agent-graph.test.ts
-@@ -441,6 +441,26 @@ describe("buildAgentGraph source graph", () => {
-     },
-   );
- 
-+  it("preserves an authored compaction strategy as a module source reference", async () => {
-+    const sourceRegistry = registry([
-+      {
-+        logicalPath: "agent.ts",
-+        loadNamespace: async () => ({
-+          default: defineAgent({
-+            compaction: { strategy: () => [] },
-+            model: "openai/gpt-5.4",
-+          }),
-+        }),
-+      },
-+    ]);
-+
-+    const compiled = await compileWithModules(sourceRegistry);
-+
-+    expect(compiled.config.compaction?.strategy).toEqual(compiled.config.source);
-+    expect(compiled.config.compaction?.legacyStrategy).toEqual(expect.any(Function));
-+    expect(compiled.bindings[compiled.config.source.sourceId]?.usage.runtimeEntry).toBe(true);
-+  });
-+
-   it("loads the selected config before any non-config definition", async () => {
-     const order: string[] = [];
-     const sourceRegistry = registry([
-diff --git a/packages/eve/src/compiler/module-lifecycle.ts b/packages/eve/src/compiler/module-lifecycle.ts
-index 178e726..f1dd37b 100644
---- a/packages/eve/src/compiler/module-lifecycle.ts
-+++ b/packages/eve/src/compiler/module-lifecycle.ts
-@@ -76,6 +76,7 @@ export function markConfigRuntimeEntries(
-     config.dynamicModel,
-     config.model?.source,
-     config.compaction?.model?.source,
-+    config.compaction?.strategy,
-     typeof config.limits?.sessionUsage === "function" ||
-     config.approval !== undefined ||
-     config.experimental?.compaction !== undefined
-diff --git a/packages/eve/src/compiler/stack/compiled-agent.ts b/packages/eve/src/compiler/stack/compiled-agent.ts
-index 197aad7..2629c70 100644
---- a/packages/eve/src/compiler/stack/compiled-agent.ts
-+++ b/packages/eve/src/compiler/stack/compiled-agent.ts
-@@ -169,6 +169,7 @@ function compiledSettings(bundle: CompiledBundle): SessionAgentSettings {
-   const config = bundle.resolvedAgent.config;
-   return settingsOf({
-     compactionModel: bundle.turnAgent.compactionModel,
-+    legacyCompactionStrategy: config?.compaction?.legacyStrategy,
-     compactionThresholdPercent: config?.compaction?.thresholdPercent,
-     eagerToolExecution: config?.experimental?.eagerToolExecution,
-     modelCallsPerStep: config?.experimental?.workflow?.modelCallsPerStep,
+@@ -269,6 +269,7 @@ describe("buildStaticManifest end-to-end", () => {
+       }),
+     );
+     expect(onlineAgent.settings.compaction?.thresholdPercent).toBe(70);
++    expect(onlineAgent.settings.compaction?.legacyStrategy).toEqual(expect.any(Function));
+     expect(onlineAgent.settings.compaction?.model?.id).toBe("openai/gpt-5.4");
+     const hydratedMain = await resolveRuntimeModelSelection({
+       durability: "durable",
 diff --git a/packages/eve/src/compiler/stack/compiled-stack.ts b/packages/eve/src/compiler/stack/compiled-stack.ts
-index 1971f9d..dcae647 100644
+index 8c7a1eb..bcdcfcd 100644
 --- a/packages/eve/src/compiler/stack/compiled-stack.ts
 +++ b/packages/eve/src/compiler/stack/compiled-stack.ts
-@@ -291,6 +291,7 @@ export function buildAgentStack(contents: AgentLayers): HarnessStack {
+@@ -285,6 +285,7 @@ export function dynamicModelSlotLayer(
  
  export interface AgentSettingsFields {
    readonly compactionModel?: RuntimeModelReference;
@@ -98,22 +71,35 @@ index 1971f9d..dcae647 100644
    readonly compactionThresholdPercent?: number;
    readonly eagerToolExecution?: boolean;
    readonly sessionTimeoutMs?: number | false;
-@@ -304,6 +305,7 @@ export function settingsOf(fields: AgentSettingsFields): SessionAgentSettings {
-   let sessionUsage: { readonly limit: SessionUsageLimit | undefined } | undefined;
+@@ -299,6 +300,7 @@ export function settingsOf(fields: AgentSettingsFields): SessionAgentSettings {
+   let sessionUsage: { readonly limit: SessionUsageLimitSetting | undefined } | undefined;
    return {
      compaction: {
 +      legacyStrategy: fields.legacyCompactionStrategy,
        model: fields.compactionModel,
        thresholdPercent: fields.compactionThresholdPercent,
      },
+diff --git a/packages/eve/src/compiler/stack/connection-definition.ts b/packages/eve/src/compiler/stack/connection-definition.ts
+index 210d3b4..e44dba8 100644
+--- a/packages/eve/src/compiler/stack/connection-definition.ts
++++ b/packages/eve/src/compiler/stack/connection-definition.ts
+@@ -121,6 +121,7 @@ function buildConnectionFromProtocol(
+     toolCall: (dynamic ? n.toolCall : record!.toolCall) as
+       | Readonly<ConnectionToolCallDefinition>
+       | undefined,
++    toolName: mcp?.toolName,
+     tools: (dynamic
+       ? isOpenApi
+         ? openApi!.operations
 diff --git a/packages/eve/src/connections/runtime/mcp-client.test.ts b/packages/eve/src/connections/runtime/mcp-client.test.ts
-index 6c61844..27e798f 100644
+index c95e05a..756ab40 100644
 --- a/packages/eve/src/connections/runtime/mcp-client.test.ts
 +++ b/packages/eve/src/connections/runtime/mcp-client.test.ts
-@@ -916,6 +916,32 @@ describe("McpConnectionClient tools/list pagination", () => {
+@@ -971,7 +971,33 @@ describe("McpConnectionClient tools/list pagination", () => {
      return listTools;
    }
  
+-  it("aggregates pages until nextCursor is omitted, deduplicates repeated names, and caches the catalog", async () => {
 +  it("rejects a changed descriptor on a later page and refreshes the catalog", async () => {
 +    let description = "Original description";
 +    const listTools = mockPaginatedClient(async (options) =>
@@ -140,23 +126,24 @@ index 6c61844..27e798f 100644
 +    expect(listTools).toHaveBeenCalledTimes(4);
 +  });
 +
-   it("aggregates pages until nextCursor is empty, deduplicates repeated names, and caches the catalog", async () => {
++  it("aggregates pages until nextCursor is empty, deduplicates repeated names, and caches the catalog", async () => {
      const listTools = mockPaginatedClient(async (options) => {
        if (options?.params?.cursor === undefined) {
+         return {
 diff --git a/packages/eve/src/connections/runtime/mcp-client.ts b/packages/eve/src/connections/runtime/mcp-client.ts
-index 38783f2..098637d 100644
+index e4b38a0..43c51ea 100644
 --- a/packages/eve/src/connections/runtime/mcp-client.ts
 +++ b/packages/eve/src/connections/runtime/mcp-client.ts
-@@ -6,6 +6,8 @@ import {
+@@ -7,6 +7,8 @@ import {
    ConnectionAuthorizationRequiredError,
    isConnectionAuthorizationRequiredError,
  } from "#connections/errors.js";
 +import type { ProvidedArgumentContext } from "#definitions/authoring/connections/tool-call.js";
 +import { deepEqual } from "#shared/deep-equal.js";
- import type { ResolvedConnectionDefinition } from "#runtime/types.js";
+ import type { ResolvedConnectionDefinition } from "#compiler/types.js";
  import { holdCallerIdentity } from "#connections/runtime/identity-hold.js";
  import type { McpToolCatalogCache } from "#connections/runtime/mcp-tool-catalog-cache.js";
-@@ -290,24 +292,27 @@ export class McpConnectionClient implements ConnectionClient {
+@@ -303,53 +305,43 @@ export class McpConnectionClient implements ConnectionClient {
      }
      let result: unknown;
      try {
@@ -173,6 +160,35 @@ index 38783f2..098637d 100644
        result = await this.#retryExpiredSession(async () => {
 -        const preloaded = catalog;
 -        catalog = undefined;
+-        if (options.onProgress !== undefined) {
+-          const client = await this.#connectedClient(toolName, preloaded);
+-          if (typeof client.callTool === "function") {
+-            const onProgress = options.onProgress;
+-            return await withMcpToolCallSpan({
+-              arguments: args,
+-              connectionName: this.#connection.connectionName,
+-              execute: async () => {
+-                options.abortSignal?.throwIfAborted();
+-                return await client.callTool({
+-                  arguments: resolvedArgs as Record<string, unknown>,
+-                  name: toolName,
+-                  options: {
+-                    onProgress: (event) => {
+-                      onProgress({
+-                        ...(event.message !== undefined && { message: event.message }),
+-                        progress: event.progress,
+-                        ...(event.total !== undefined && { total: event.total }),
+-                      });
+-                    },
+-                    signal: options.abortSignal,
+-                  },
+-                });
+-              },
+-              protocolVersion: this.#client?.initializeResult?.protocolVersion,
+-              toolName,
+-            });
+-          }
+-        }
 -        const execute = await this.#sdkTool(toolName, preloaded);
 +        const execute = await this.#sdkTool(toolName, options.expectedMetadata);
          return await withMcpToolCallSpan({
@@ -181,27 +197,59 @@ index 38783f2..098637d 100644
 -          execute: async () =>
 -            await execute(resolvedArgs, { abortSignal: options.abortSignal } as never),
 +          execute: async () => {
-+            if (resolvedArgs !== undefined) {
-+              return await execute(resolvedArgs, { abortSignal: options.abortSignal } as never);
-+            }
++            const send = async (input: Record<string, unknown>) => {
++              resolvedArgs = input;
++              const client = this.#client;
++              const onProgress = options.onProgress;
++              if (onProgress !== undefined && typeof client?.callTool === "function") {
++                options.abortSignal?.throwIfAborted();
++                return await client.callTool({
++                  arguments: input,
++                  name: toolName,
++                  options: {
++                    onProgress: (event) => onProgress({
++                      ...(event.message !== undefined && { message: event.message }),
++                      progress: event.progress,
++                      ...(event.total !== undefined && { total: event.total }),
++                    }),
++                    signal: options.abortSignal,
++                  },
++                });
++              }
++              return await execute(input, { abortSignal: options.abortSignal } as never);
++            };
++            if (resolvedArgs !== undefined) return await send(resolvedArgs);
 +            return await executeWithTransform(
 +              this.#connection,
 +              toolName,
 +              args,
 +              options,
-+              async (input) => {
-+                resolvedArgs = input;
-+                return await execute(input, { abortSignal: options.abortSignal } as never);
-+              },
++              send,
 +            );
 +          },
            protocolVersion: this.#client?.initializeResult?.protocolVersion,
            toolName,
          });
-@@ -356,10 +361,12 @@ export class McpConnectionClient implements ConnectionClient {
+@@ -400,26 +392,12 @@ export class McpConnectionClient implements ConnectionClient {
      return catalog;
    }
  
+-  async #connectedClient(toolName: string, preloaded?: McpToolCatalog): Promise<MCPClient> {
+-    let catalog = preloaded ?? (await this.#ensureToolCatalog(toolName));
+-    if (catalog.client !== undefined && catalog.client !== this.#client) {
+-      catalog = await this.#ensureToolCatalog(toolName);
+-    }
+-    while (catalog.client === undefined || catalog.client !== this.#client) {
+-      const client = await this.connect();
+-      if (this.#catalog === catalog) {
+-        catalog.client = client;
+-      } else {
+-        catalog = await this.#ensureToolCatalog(toolName);
+-      }
+-    }
+-    return catalog.client;
+-  }
+-
 -  async #sdkTool(toolName: string, preloaded?: McpToolCatalog) {
 -    let catalog = preloaded ?? (await this.#ensureToolCatalog(toolName));
 +  async #sdkTool(toolName: string, expectedMetadata?: ConnectionToolMetadata) {
@@ -214,7 +262,7 @@ index 38783f2..098637d 100644
      }
      while (catalog.tools === undefined || catalog.client !== this.#client) {
        const client = await this.connect();
-@@ -369,7 +376,15 @@ export class McpConnectionClient implements ConnectionClient {
+@@ -429,7 +407,15 @@ export class McpConnectionClient implements ConnectionClient {
            tools: catalog.metadata as ListToolsResult["tools"],
          }) as ToolSet;
        } else {
@@ -231,7 +279,7 @@ index 38783f2..098637d 100644
        }
      }
      const execute = catalog.tools[toolName]?.execute;
-@@ -466,6 +481,10 @@ export class McpConnectionClient implements ConnectionClient {
+@@ -536,6 +522,10 @@ export class McpConnectionClient implements ConnectionClient {
      const client = await this.connect();
      const listedTools = await this.#listAllTools(client);
  
@@ -242,7 +290,7 @@ index 38783f2..098637d 100644
      const providedArgumentNames = Object.keys(this.#connection.toolCall?.providedArguments ?? {});
      const projectedTools = listedTools.map((tool) => ({
        ...tool,
-@@ -478,6 +497,7 @@ export class McpConnectionClient implements ConnectionClient {
+@@ -548,6 +538,7 @@ export class McpConnectionClient implements ConnectionClient {
        ...(t.annotations !== undefined && { annotations: t.annotations as Record<string, unknown> }),
        description: t.description ?? "",
        inputSchema: (t.inputSchema ?? {}) as Record<string, unknown>,
@@ -250,7 +298,7 @@ index 38783f2..098637d 100644
        name: t.name,
        ...("outputSchema" in t &&
          t.outputSchema !== undefined && {
-@@ -752,3 +772,84 @@ async function resolveHeaderValue(
+@@ -863,3 +854,84 @@ async function resolveHeaderValue(
    }
    return await value;
  }
@@ -349,7 +397,7 @@ index fe6f6f2..f9d5c68 100644
 +    : filter.filter(names[0] ?? "");
  }
 diff --git a/packages/eve/src/context/container.ts b/packages/eve/src/context/container.ts
-index 4122fad..b6379de 100644
+index e663091..bd97dae 100644
 --- a/packages/eve/src/context/container.ts
 +++ b/packages/eve/src/context/container.ts
 @@ -9,7 +9,7 @@ import { eveGlobal } from "#shared/eve-global.js";
@@ -362,7 +410,7 @@ index 4122fad..b6379de 100644
    entries(): Iterable<readonly [ContextKey<unknown>, unknown]>;
    setVirtualContext<T>(key: ContextKey<T>, value: T): void;
 diff --git a/packages/eve/src/definitions/authoring/agent.ts b/packages/eve/src/definitions/authoring/agent.ts
-index 17a1740..e50f94c 100644
+index 2eb7f5a..38d5a68 100644
 --- a/packages/eve/src/definitions/authoring/agent.ts
 +++ b/packages/eve/src/definitions/authoring/agent.ts
 @@ -24,6 +24,10 @@ export type {
@@ -396,7 +444,7 @@ index 0e1dcc1..f9ac100 100644
     * Client-side tool filter. When set, `eve__search` returns and `eve__tool`
     * calls only tools whose names pass the filter.
 diff --git a/packages/eve/src/execution/catalog/connection-entry.test.ts b/packages/eve/src/execution/catalog/connection-entry.test.ts
-index 6dc2e52..b513f64 100644
+index 6fdebaf..54bb232 100644
 --- a/packages/eve/src/execution/catalog/connection-entry.test.ts
 +++ b/packages/eve/src/execution/catalog/connection-entry.test.ts
 @@ -192,6 +192,22 @@ describe("connection approval context", () => {
@@ -423,10 +471,10 @@ index 6dc2e52..b513f64 100644
      const { request, seen } = setup();
      await request("list_issues");
 diff --git a/packages/eve/src/execution/catalog/connection-entry.ts b/packages/eve/src/execution/catalog/connection-entry.ts
-index 5360022..9b08159 100644
+index d3ab6ef..5ee8047 100644
 --- a/packages/eve/src/execution/catalog/connection-entry.ts
 +++ b/packages/eve/src/execution/catalog/connection-entry.ts
-@@ -103,7 +103,7 @@ export function connectionEntry(
+@@ -104,7 +104,7 @@ export function connectionEntry(
    const approval = withAgentApproval(agentApproval, connection.approval);
    return {
      approval: connectionApproval(connection, approval, () =>
@@ -435,7 +483,7 @@ index 5360022..9b08159 100644
      ),
      deferred: true,
      description: "",
-@@ -275,7 +275,7 @@ async function runConnectionTool(
+@@ -284,7 +284,7 @@ async function runConnectionTool(
      const approved = <T>(fn: () => T) =>
        withConnectionApproval(connection.connectionName, options.approval?.responder, fn);
      raw = await approved(() =>
@@ -444,7 +492,7 @@ index 5360022..9b08159 100644
      );
    } catch (error) {
      if (isConnectionAuthorizationRequiredError(error)) return await auth.handleError(error, scoped);
-@@ -295,6 +295,7 @@ async function executeWithDeadline(
+@@ -304,6 +304,7 @@ async function executeWithDeadline(
    toolName: string,
    input: unknown,
    options: ToolExecuteOptions,
@@ -452,38 +500,33 @@ index 5360022..9b08159 100644
  ): Promise<unknown> {
    const turn = options.abortSignal;
    const deadline = new AbortController();
-@@ -303,6 +304,7 @@ async function executeWithDeadline(
-     return await client.executeTool(toolName, input, {
+@@ -313,6 +314,7 @@ async function executeWithDeadline(
        abortSignal: turn === undefined ? deadline.signal : AbortSignal.any([turn, deadline.signal]),
        callId: options.toolCallId,
+       ...(options.onProgress !== undefined && { onProgress: options.onProgress }),
 +      expectedMetadata,
      });
    } catch (error) {
      if (!deadline.signal.aborted || turn?.aborted === true) throw error;
-@@ -360,7 +362,7 @@ async function checkCall(
-   toolName: string,
+@@ -372,7 +374,7 @@ async function checkCall(
    input: Record<string, unknown>,
+   excludedTools?: Iterable<string>,
  ): Promise<CallCheck> {
 -  const tool = tools.find((entry) => entry.name === toolName);
 +  const tool = tools.find((entry) => (entry.modelName ?? entry.name) === toolName);
    if (tool === undefined) {
-     return { issues: [{ message: unknownToolMessage(connection, toolName, tools) }] };
-   }
-@@ -393,9 +395,10 @@ function unknownToolMessage(
-   tools: readonly ConnectionToolMetadata[],
- ): string {
-   const { connectionName } = connection;
--  const suggestions = closestNames(toolName, tools).map((name) =>
--    connectionToolName(connectionName, name),
--  );
-+  const suggestions = closestNames(
-+    toolName,
-+    tools.map((tool) => ({ ...tool, name: tool.modelName ?? tool.name })),
-+  ).map((name) => connectionToolName(connectionName, name));
+     return {
+       issues: [{ message: unknownToolMessage(connection, toolName, tools, excludedTools) }],
+@@ -413,7 +415,7 @@ function unknownToolMessage(
+     excluded === undefined
+       ? tools
+       : tools.filter(({ name }) => !excluded.has(connectionToolName(connectionName, name)));
+-  const suggestions = closestNames(toolName, visible).map((name) =>
++  const suggestions = closestNames(toolName, visible.map((tool) => ({ ...tool, name: tool.modelName ?? tool.name }))).map((name) =>
+     connectionToolName(connectionName, name),
+   );
    const hint =
-     suggestions.length > 0
-       ? ` Closest tools: ${suggestions.join(", ")}.`
-@@ -406,12 +409,12 @@ function unknownToolMessage(
+@@ -426,12 +428,12 @@ function unknownToolMessage(
  function connectionApproval(
    connection: ResolvedConnectionDefinition,
    approval: Approval | undefined,
@@ -498,7 +541,7 @@ index 5360022..9b08159 100644
    if (typeof approval === "function") return request;
    const response = approval.response;
    return {
-@@ -440,25 +443,32 @@ async function requestApproval(
+@@ -460,25 +462,32 @@ async function requestApproval(
    return status;
  }
  
@@ -539,10 +582,10 @@ index 5360022..9b08159 100644
  
  async function authorizeApprovalResponse(
 diff --git a/packages/eve/src/execution/catalog/search.test.ts b/packages/eve/src/execution/catalog/search.test.ts
-index 888b5ac..f4067ec 100644
+index 92c1a3e..1e964f7 100644
 --- a/packages/eve/src/execution/catalog/search.test.ts
 +++ b/packages/eve/src/execution/catalog/search.test.ts
-@@ -164,6 +164,30 @@ describe("search", () => {
+@@ -190,6 +190,30 @@ describe("search", () => {
    });
  
    describe("connections", () => {
@@ -574,10 +617,10 @@ index 888b5ac..f4067ec 100644
        fakeConnection({
          description: "Linear issues and projects",
 diff --git a/packages/eve/src/execution/catalog/search.ts b/packages/eve/src/execution/catalog/search.ts
-index 73aa9cb..d1e2d22 100644
+index 522fca5..9065f97 100644
 --- a/packages/eve/src/execution/catalog/search.ts
 +++ b/packages/eve/src/execution/catalog/search.ts
-@@ -462,12 +462,13 @@ function toolCandidate(
+@@ -479,14 +479,15 @@ function toolCandidate(
    connection: ResolvedConnectionDefinition,
    tool: ConnectionToolMetadata,
  ): SearchCandidate {
@@ -587,14 +630,16 @@ index 73aa9cb..d1e2d22 100644
    return {
      connection: { description: connection.description, name: connection.connectionName },
      description: tool.description,
+     fullName: name,
      inputSchema: tool.inputSchema,
+     kind: "tool",
 -    name: tool.name,
 +    name: modelName,
      result: () => ({
        description: tool.description,
        signature: connectionToolSignature(connection, tool),
 diff --git a/packages/eve/src/execution/catalog/signatures.ts b/packages/eve/src/execution/catalog/signatures.ts
-index 960c940..c0dfbf5 100644
+index c8dec45..b1c7a5f 100644
 --- a/packages/eve/src/execution/catalog/signatures.ts
 +++ b/packages/eve/src/execution/catalog/signatures.ts
 @@ -26,7 +26,7 @@ export function connectionToolSignature(
@@ -606,51 +651,34 @@ index 960c940..c0dfbf5 100644
      outputSchema: tool.outputSchema,
    });
  }
-diff --git a/packages/eve/src/execution/compaction/step.integration.test.ts b/packages/eve/src/execution/compaction/step.integration.test.ts
-index 35e9a10..75dd63d 100644
---- a/packages/eve/src/execution/compaction/step.integration.test.ts
-+++ b/packages/eve/src/execution/compaction/step.integration.test.ts
-@@ -8,6 +8,7 @@ import { SandboxKey, SessionIdKey, SessionKey } from "#context/keys.js";
- import { fromCompiledBundle } from "#compiler/stack/compiled-agent.js";
- import { forgetSessionLive, readDefinitionsState } from "#definitions/cached-slot.js";
- import { evaluateValues } from "#testing/definition-session.js";
-+import * as definitions from "#definitions/harness/stack.js";
- import type { DynamicContext } from "#dynamic/definition.js";
- import { withPromptMeasurement } from "#execution/compaction/engine.js";
- import * as compaction from "#execution/compaction/strategies/default-engine.js";
-@@ -39,7 +40,11 @@ import { defineDynamic as defineDynamicModel } from "#definitions/authoring/mode
- import type { RuntimeModelReference } from "#runtime/agent/bootstrap.js";
- import { SessionAgentKey } from "#runtime/sessions/runtime-context-keys.js";
- import type { SessionAgent } from "#runtime/sessions/session-agent.js";
+diff --git a/packages/eve/src/execution/compaction/step.test.ts b/packages/eve/src/execution/compaction/step.test.ts
+index 18f5c33..941c4ee 100644
+--- a/packages/eve/src/execution/compaction/step.test.ts
++++ b/packages/eve/src/execution/compaction/step.test.ts
+@@ -27,7 +27,7 @@ import type { SessionEvent } from "#protocol/session-event.js";
+ import { createStreamChecker } from "#protocol/session-events/checker.js";
+ import { createCompactionHarness } from "#execution/compaction/strategies/default.js";
+ import type { RuntimeModelReference } from "#models/bootstrap.js";
 -import type { PublicAgentDynamicModelDefinition } from "#shared/agent-definition.js";
-+import type {
-+  AgentCompactionStrategy,
-+  AgentCompactionStrategyInput,
-+  PublicAgentDynamicModelDefinition,
-+} from "#shared/agent-definition.js";
- import type { StoredHistoryMessage } from "#shared/history-message.js";
- import { defineTool } from "#tools/definition.js";
- 
-@@ -161,6 +166,7 @@ async function compactWith(
++import type { AgentCompactionStrategy, AgentCompactionStrategyInput, PublicAgentDynamicModelDefinition } from "#shared/agent-definition.js";
+ import { CompactionOverflowError } from "#shared/compaction.js";
+ import type { EveModelMessage } from "#shared/eve-message.js";
+ import type {
+@@ -194,9 +194,10 @@ async function compactWith(
    handleEvent: (events: readonly SessionEvent[]) => Promise<void> = async () => {},
-   compactionStrategy?: CompactionStrategy,
+   compactionStrategy?: Harness | HarnessCompactionStrategy,
    measurement: HarnessSession["compaction"] = {},
 +  legacyCompactionStrategy?: AgentCompactionStrategy,
  ) {
-   const session: HarnessSession = {
-     compaction: measurement,
-@@ -173,7 +179,7 @@ async function compactWith(
-     sessionId: "compaction-session",
-   };
-   return createTestKernel({
+   return createBareStepRunner({
 -    agent: { compactionStrategy, model: { id: "summary-model" } },
-+    agent: { compactionStrategy, legacyCompactionStrategy, model: { id: "summary-model" } },
++    agent: { compactionStrategy, legacyCompactionStrategy, instructions: "You help Alice.\n\nPreserve policy.", model: { id: "summary-model" } },
      compactOnly: true,
      handleEvent: (publication) => handleEvent(eventsOf(publication)),
      resolveModel: async () => model,
-@@ -181,6 +187,103 @@ async function compactWith(
-   })(session, {});
- }
+@@ -229,6 +230,102 @@ afterEach(() => {
+   vi.restoreAllMocks();
+ });
  
 +describe("custom compaction strategy", () => {
 +  it("uses the authored strategy for manual compaction and retains its replacement history", async () => {
@@ -658,7 +686,6 @@ index 35e9a10..75dd63d 100644
 +      { content: "Retained user intent.", kind: "user", role: "user" },
 +      { content: "Opaque checkpoint.", role: "assistant" },
 +    ];
-+    vi.spyOn(definitions, "stepSystem").mockResolvedValue([{ text: "You help Alice." }, { text: "Preserve policy." }]);
 +    const strategy = vi.fn(async () => replacement);
 +    const model = new MockLanguageModelV4({ doStream: async () => summaryStream() });
 +
@@ -726,7 +753,7 @@ index 35e9a10..75dd63d 100644
 +    };
 +
 +    await contextStorage.run(new ContextContainer(), async () => {
-+      const kernel = createTestKernel({
++      const kernel = createBareStepRunner({
 +        agent: { legacyCompactionStrategy: strategy, model: { contextWindowTokens: 8_000, id: "step-model" }, thresholdPercent: 0.25 },
 +        resolveModel: async () => model,
 +        tools: new Map(),
@@ -752,105 +779,106 @@ index 35e9a10..75dd63d 100644
  describe("compaction summary call", () => {
    it("fails the compaction it opened when its summary model doesn't resolve", async () => {
      vi.spyOn(console, "error").mockImplementation(() => {});
+@@ -1961,7 +2058,7 @@ describe("a compaction strategy and the built-in compaction below it", () => {
+     return contextStorage.run(new ContextContainer(), () =>
+       createBareStepRunner({
+         abortSignal: options.abortSignal,
+-        agent: { compactionStrategy, model: { id: "summary-model" } },
++        agent: { compactionStrategy, legacyCompactionStrategy, instructions: "You help Alice.\n\nPreserve policy.", model: { id: "summary-model" } },
+         compactOnly: true,
+         handleEvent: foldingHandler(async (event) => void options.events?.push(event)),
+         resolveModel: async () => model,
 diff --git a/packages/eve/src/execution/compaction/step.ts b/packages/eve/src/execution/compaction/step.ts
-index e5e2eff..5327b9d 100644
+index df5686e..d37cc05 100644
 --- a/packages/eve/src/execution/compaction/step.ts
 +++ b/packages/eve/src/execution/compaction/step.ts
-@@ -9,10 +9,11 @@ import {
-   type StrategyRun,
-   compactionContext,
- } from "#execution/compaction/strategy.js";
+@@ -3,6 +3,7 @@ import type { LanguageModel, ModelMessage } from "ai";
+ import { estimateTokens } from "#execution/model-port/token-estimate.js";
+ import { SandboxKey } from "#context/keys.js";
+ import { changeHistory } from "#harness/session-machine/history.js";
 +import { assertFixedPartFits, thresholdTokens } from "#execution/compaction/strategies/budget.js";
  import { checkHistory } from "#execution/compaction/check.js";
- import { requestPrefix } from "#execution/compaction/request-prefix.js";
- import { fromAiSdkMessages, toAiSdkMessages } from "#execution/model-port/message-codec.js";
--import { CompactionOverflowError } from "#shared/compaction-strategy.js";
-+import { CompactionOverflowError, DEFAULT_COMPACTION_THRESHOLD } from "#shared/compaction-strategy.js";
- import type { EveModelMessage } from "#shared/eve-message.js";
- import { harnessContext, partsOf, toPublicTools } from "#definitions/harness/context.js";
- import {
-@@ -22,6 +23,7 @@ import {
-   once,
-   runOnion,
-   stepDraft,
-+  stepSystem,
-   takeBlockingFailure,
- } from "#definitions/harness/stack.js";
- import {
-@@ -195,7 +197,9 @@ export async function decideHistory(
+ import { requestPrefix, type RequestPrefix } from "#execution/compaction/request-prefix.js";
+ import { assertThreshold } from "#execution/compaction/strategies/budget.js";
+@@ -432,7 +433,9 @@ export async function decideHistory(
    let runOpen = false;
    const turnModel = once(input.turnModel);
-   const stack = runtime.config.harness;
+   const stack = config.harness;
 -  if (!hasStage(stack, "compact")) {
 +  const settings = agentSettings(runtime);
 +  const legacy = settings.legacyCompactionStrategy;
 +  if (legacy === undefined && !hasStage(stack, "compact")) {
-     if (input.overflow === true) {
-       throw new CompactionOverLimitError(
-         "The model rejected the request as longer than its context window, and the compaction strategy kept the history as it was.",
-@@ -399,26 +403,50 @@ export async function decideHistory(
-         compact(await compactionContext(runAt(run, history), { history, tokens }), () => below()),
+     if (overflow === true) throw new CompactionOverLimitError(OVERFLOW_UNCOMPACTED_MESSAGE);
+     return undefined;
+   }
+@@ -595,7 +598,7 @@ export async function decideHistory(
+       tools: toPublicTools(await draft.tools(), store.session().rootSessionId !== undefined),
+     };
+   });
+-  const defaultThreshold = agentSettings(runtime).thresholdPercent;
++  const defaultThreshold = settings.thresholdPercent;
+   const nativeCompaction = runtime.hostPorts.provider.nativeCompaction;
+   const runAt = (run: DecideRun, history: readonly HarnessModelMessage[]): StrategyRun =>
+     definedFields<StrategyRun>({
+@@ -657,6 +660,32 @@ export async function decideHistory(
+         ),
        (): readonly EveModelMessage[] | undefined => undefined,
      );
--  const attempt = async (): Promise<HarnessModelMessage[] | undefined> => {
--    const kept = await decide(
--      {
--        call,
--        overflow: input.overflow === true,
--        requested: input.requested === true,
--      },
--      before,
--      input.size,
 +  const runLegacy = async (strategy: NonNullable<typeof legacy>) => {
-+    const force = input.requested === true || input.overflow === true;
-+    const threshold = thresholdTokens(
-+      compaction.contextWindowTokens,
-+      settings.thresholdPercent ?? DEFAULT_COMPACTION_THRESHOLD,
-     );
++    const force = input.requested === true || overflow === true;
++    const threshold = thresholdTokens(compaction.contextWindowTokens, defaultThreshold ?? DEFAULT_COMPACTION_THRESHOLD);
 +    if (!force && (input.promptMessages.length === 0 || input.size <= threshold)) return undefined;
 +    assertFixedPartFits({ fixedTokens, threshold });
-+    await openChange();
++    await change.open();
++    await runBeforeCompactionCalls(ctx);
 +    const executor = await createDirectModelCaller(runtime, store, {
 +      defaultChoice: await compactionChoice(),
-+      ...(input.turnLiveModel !== undefined && { turnLiveModel: input.turnLiveModel }),
 +      runId: change.runId,
-+      telemetryTurnId: input.telemetryTurnId,
++      telemetryTurnId,
 +      turnModel,
-+      turnReference: input.turnReference,
++      turnReference,
++      ...(turnLiveModel !== undefined && { turnLiveModel }),
++      ...(turnSourceModel !== undefined && { turnSourceModel }),
 +    });
-+    const system = await stepSystem(stepSourceOf(runtime, store));
++    const { instructions } = await loadSnapshot();
 +    return await strategy({
 +      ...executor.strategyInput(),
-+      continuationProviderOptions: input.turnReference.providerOptions,
++      continuationProviderOptions: turnReference.providerOptions,
 +      force,
 +      messages: before,
-+      system: system.map(({ text }) => text).join("\n\n"),
++      system: instructions.map(({ text }) => text).join("\n\n"),
 +      thresholdTokens: Math.max(1, threshold - fixedTokens),
 +    });
 +  };
-+  const attempt = async (): Promise<HarnessModelMessage[] | undefined> => {
-+    const next = legacy === undefined
-+      ? await decide(
-+          { call, overflow: input.overflow === true, requested: input.requested === true },
-+          before,
-+          input.size,
-+        ).then((kept) => kept === undefined ? undefined : toAiSdkMessages(kept))
-+      : await runLegacy(legacy);
+   const spendUsage = () => {
+     const spent = summaryUsage.filter((delta) => delta !== undefined);
+     const usage =
+@@ -687,14 +716,13 @@ export async function decideHistory(
+     if (input.requested === true || overflow === true) {
+       await change.open();
+     }
+-    const kept = await decide(
++    const next = legacy !== undefined ? await runLegacy(legacy) : await decide(
+       { call, overflow: overflow === true, requested: input.requested === true },
+       before,
+       input.size,
+       input.projectedPromptMessages ?? input.promptMessages,
+-    );
++    ).then((kept) => kept === undefined ? undefined : toAiSdkMessages(kept));
      callFailures.forEach(throwIfSessionStreamDead);
--    if (kept === undefined) return undefined;
--    const next = toAiSdkMessages(kept) as HarnessModelMessage[];
-+    if (next === undefined) return undefined;
-     if (deepEqual(next, before)) return undefined;
-     await openChange();
-     const checked = checkHistory(before, next, {
-       limit: fitLimit(compaction.contextWindowTokens, fixedTokens),
-       scale,
-     });
--    await assertFixpoint(
-+    if (legacy === undefined) await assertFixpoint(
-       checked,
-       (history, tokens) =>
-         decide(
+-    const next = kept === undefined ? undefined : (toAiSdkMessages(kept) as HarnessModelMessage[]);
+     if (next === undefined || deepEqual(next, before)) {
+       if (overflow === true) throw new CompactionOverLimitError(OVERFLOW_UNCOMPACTED_MESSAGE);
+       if (change.opened) await finishChange(before);
+@@ -706,7 +734,7 @@ export async function decideHistory(
+         ? Number.POSITIVE_INFINITY
+         : Math.max(1, compaction.contextWindowTokens - fixedTokens);
+     messages = checkHistory(before, next, { limit, scale });
+-    if (checksSessionEvents()) {
++    if (legacy === undefined && checksSessionEvents()) {
+       const again = await decide(
+         {
+           call: () => {
 diff --git a/packages/eve/src/execution/core/effective-agent-config.ts b/packages/eve/src/execution/core/effective-agent-config.ts
 index b700a9b..9f76814 100644
 --- a/packages/eve/src/execution/core/effective-agent-config.ts
@@ -872,26 +900,18 @@ index b700a9b..9f76814 100644
    readonly thresholdPercent?: number;
  }
 diff --git a/packages/eve/src/execution/model-port/call/direct-call.ts b/packages/eve/src/execution/model-port/call/direct-call.ts
-index 735c610..b61c9bf 100644
+index 9cbff12..455983e 100644
 --- a/packages/eve/src/execution/model-port/call/direct-call.ts
 +++ b/packages/eve/src/execution/model-port/call/direct-call.ts
-@@ -21,6 +21,7 @@ import type { SessionStore, StepRuntime } from "#execution/core/step-session.js"
- import { REPLY_TOOL_NAME } from "#protocol/reply-tool.js";
- import type { RuntimeModelReference } from "#shared/agent-definition.js";
+@@ -20,6 +20,7 @@ import {
+ import { resolveCallProviderOptions } from "#execution/model-port/provider-safety.js";
+ import { estimateTokens } from "#execution/model-port/token-estimate.js";
  import type {
 +  AgentCompactionStrategyInput,
    AgentReasoningDefinition,
    PublicAgentStaticModelDefinition,
- } from "#shared/agent-definition.js";
-@@ -89,6 +90,7 @@ export async function createDirectModelCaller(
- ): Promise<{
-   readonly model: LanguageModel;
-   readonly modelId: string;
-+  strategyInput(): Pick<AgentCompactionStrategyInput, "abortSignal" | "headers" | "model" | "providerOptions" | "telemetry">;
-   run(prompt: DirectModelRequest): Promise<DirectModelResult>;
- }> {
-   const { config } = runtime;
-@@ -392,6 +394,27 @@ export async function createDirectModelCaller(
+   RuntimeModel,
+@@ -378,6 +379,34 @@ export async function createDirectModelCaller(
        },
      );
    };
@@ -901,13 +921,19 @@ index 735c610..b61c9bf 100644
 +    model,
 +    modelId: gatewayModelId(model) ?? "unknown",
 +    run,
-+    strategyInput: () => ({
++    strategyInput: () => {
++      const [agentTag, headers] = resolveAttemptAttribution(
++        baseTarget, config.runtimeIdentity, turnReference.gatewayAgentTag,
++        runtime.hostPorts.provider.gateway,
++      );
++      return {
 +      abortSignal: config.abortSignal,
 +      headers,
 +      model: withGatewayTraceContext(model, profile, runtime.instrumentation?.gatewayTraceContextHeaders),
 +      providerOptions: resolveCallProviderOptions({
 +        agentTag,
 +        auth: runtime.ctx.get(AuthKey) ?? null,
++        ctx: runtime.ctx,
 +        profile,
 +        providerOptions: reference?.providerOptions,
 +        session,
@@ -918,14 +944,35 @@ index 735c610..b61c9bf 100644
 +        runId: input.runId,
 +        turnId: input.telemetryTurnId,
 +      }).telemetry,
-+    }),
++      };
++    },
 +  };
  }
+diff --git a/packages/eve/src/execution/session/session-agent.ts b/packages/eve/src/execution/session/session-agent.ts
+index 5eee954..bc4d077 100644
+--- a/packages/eve/src/execution/session/session-agent.ts
++++ b/packages/eve/src/execution/session/session-agent.ts
+@@ -11,6 +11,7 @@ import type { KernelConfig } from "#harness/types.js";
+ import type { RuntimeAgentDefinition } from "#hosts/runtime/blueprint.js";
+ import type { RuntimeSandboxRegistry } from "#sandbox/registry.js";
+ import type {
++  AgentCompactionStrategy,
+   AgentReasoningDefinition,
+   AgentWorkflowRetentionDefinition,
+   AgentWorkflowVmDefinition,
+@@ -25,6 +26,7 @@ import type { WorkflowAgentMetadata } from "#tools/workflow-definition.js";
+ 
+ export interface SessionAgentSettings {
+   readonly compaction?: {
++    readonly legacyStrategy?: AgentCompactionStrategy;
+     readonly model?: RuntimeModelReference;
+     readonly thresholdPercent?: number;
+   };
 diff --git a/packages/eve/src/execution/session/turn-step.ts b/packages/eve/src/execution/session/turn-step.ts
-index 7c1f123..d4fbc67 100644
+index 78021cc..0936a95 100644
 --- a/packages/eve/src/execution/session/turn-step.ts
 +++ b/packages/eve/src/execution/session/turn-step.ts
-@@ -750,6 +750,7 @@ async function runSessionStepBody(
+@@ -772,6 +772,7 @@ async function runSessionStepBody(
          ctx,
          defaultSettings: {
            compactionModel: agent.settings.compaction?.model,
@@ -933,8 +980,33 @@ index 7c1f123..d4fbc67 100644
            reasoning: agent.settings.reasoning,
            thresholdPercent: agent.settings.compaction?.thresholdPercent,
          },
+diff --git a/packages/eve/src/hosts/runtime/blueprint.ts b/packages/eve/src/hosts/runtime/blueprint.ts
+index a58c235..4569b72 100644
+--- a/packages/eve/src/hosts/runtime/blueprint.ts
++++ b/packages/eve/src/hosts/runtime/blueprint.ts
+@@ -199,7 +199,7 @@ export type InlineAgentFields = {
+ /** Compaction settings supported by inline agents in `createAgent()`. */
+ export type RuntimeAgentCompactionDefinition = Pick<
+   PublicAgentCompactionDefinition,
+-  "modelContextWindowTokens" | "threshold"
++  "modelContextWindowTokens" | "threshold" | "strategy"
+ > & {
+   /** Optional dedicated compaction model override. */
+   readonly model?: PublicAgentStaticModelDefinition | DefinedModel;
+diff --git a/packages/eve/src/hosts/runtime/lower-agent-config.ts b/packages/eve/src/hosts/runtime/lower-agent-config.ts
+index 9a654bd..672721a 100644
+--- a/packages/eve/src/hosts/runtime/lower-agent-config.ts
++++ b/packages/eve/src/hosts/runtime/lower-agent-config.ts
+@@ -1737,6 +1737,7 @@ export function sessionAgentFromConfig(
+       settingsOf({
+         compactionModel: resolveCompactionModelReference(def.compaction),
+         compactionThresholdPercent: def.compaction?.threshold,
++        legacyCompactionStrategy: def.compaction?.strategy,
+         eagerToolExecution: def.experimental?.eagerToolExecution,
+         modelCallsPerStep: def.experimental?.workflow?.modelCallsPerStep,
+         reasoning: def.reasoning,
 diff --git a/packages/eve/src/internal/authored-definition/connection.ts b/packages/eve/src/internal/authored-definition/connection.ts
-index 6d07d1c..ad383eb 100644
+index a99623e..8cfb29a 100644
 --- a/packages/eve/src/internal/authored-definition/connection.ts
 +++ b/packages/eve/src/internal/authored-definition/connection.ts
 @@ -1,3 +1,4 @@
@@ -942,7 +1014,7 @@ index 6d07d1c..ad383eb 100644
  import { normalizeApproval } from "#internal/authored-definition/approval.js";
  import type { McpClientConnectionDefinition } from "#definitions/authoring/connections/mcp.js";
  import type { OpenAPIConnectionDefinition } from "#definitions/authoring/connections/openapi.js";
-@@ -24,6 +25,7 @@ const KNOWN_TOP_LEVEL_KEYS = [
+@@ -25,6 +26,7 @@ const KNOWN_TOP_LEVEL_KEYS = [
    "instanceKey",
    "listingTimeoutMs",
    "protocolVersionDiscovery",
@@ -950,7 +1022,7 @@ index 6d07d1c..ad383eb 100644
    "toolCall",
    "tools",
    "url",
-@@ -49,7 +51,7 @@ const KNOWN_AUTHORIZATION_KEYS = [
+@@ -50,7 +52,7 @@ const KNOWN_AUTHORIZATION_KEYS = [
    "startAuthorization",
    "vercelConnect",
  ] as const;
@@ -959,7 +1031,7 @@ index 6d07d1c..ad383eb 100644
  const MAX_LISTING_TIMEOUT_MS = 120_000;
  
  export function normalizeMcpClientConnectionDefinition(
-@@ -66,6 +68,7 @@ export function normalizeMcpClientConnectionDefinition(
+@@ -67,6 +69,7 @@ export function normalizeMcpClientConnectionDefinition(
    const authorization = normalizeAuthorization(record, message);
    const headers = normalizeHeaders(record, message);
    const toolCall = normalizeConnectionToolCall(record, message);
@@ -967,7 +1039,7 @@ index 6d07d1c..ad383eb 100644
    const tools = normalizeToolFilter(record, message);
  
    if (authorization !== undefined && headers !== undefined && typeof headers !== "function") {
-@@ -154,6 +157,7 @@ export function normalizeMcpClientConnectionDefinition(
+@@ -155,6 +158,7 @@ export function normalizeMcpClientConnectionDefinition(
    if (toolCall !== undefined) {
      result.toolCall = toolCall;
    }
@@ -975,7 +1047,7 @@ index 6d07d1c..ad383eb 100644
    if (tools !== undefined) {
      result.tools = tools;
    }
-@@ -205,6 +209,12 @@ function normalizeConnectionToolCall(
+@@ -206,6 +210,12 @@ function normalizeConnectionToolCall(
      }
      result.toModelOutput = toolCall.toModelOutput as ConnectionToolCallDefinition["toModelOutput"];
    }
@@ -988,7 +1060,7 @@ index 6d07d1c..ad383eb 100644
    return result;
  }
  
-@@ -437,36 +447,43 @@ function normalizeFilterField(
+@@ -453,36 +463,43 @@ function normalizeFilterField(
    message: string,
  ): ToolFilterDefinition | undefined {
    const value = record[fieldName];
@@ -1057,10 +1129,10 @@ index 6d07d1c..ad383eb 100644
  
  function validateStringArray(value: unknown, label: string): void {
 diff --git a/packages/eve/src/internal/authored-definition/core.test.ts b/packages/eve/src/internal/authored-definition/core.test.ts
-index ca68683..1440b91 100644
+index 196a368..e63a8e4 100644
 --- a/packages/eve/src/internal/authored-definition/core.test.ts
 +++ b/packages/eve/src/internal/authored-definition/core.test.ts
-@@ -119,6 +119,31 @@ describe("normalizeAgentDefinition", () => {
+@@ -120,6 +120,31 @@ describe("normalizeAgentDefinition", () => {
      ).toThrow('"modelOptions.promptCache.anthropic.ttl" must be "5m" or "1h"; received "24h".');
    });
  
@@ -1093,10 +1165,10 @@ index ca68683..1440b91 100644
      expect(() =>
        normalizeAgentDefinition(
 diff --git a/packages/eve/src/internal/authored-definition/core.ts b/packages/eve/src/internal/authored-definition/core.ts
-index 3bc7aff..bd8c5a7 100644
+index 7aaf835..568d8bc 100644
 --- a/packages/eve/src/internal/authored-definition/core.ts
 +++ b/packages/eve/src/internal/authored-definition/core.ts
-@@ -355,7 +355,11 @@ function normalizeAgentCompactionDefinition(
+@@ -394,7 +394,11 @@ function normalizeAgentCompactionDefinition(
        `${message} Rename "compaction.thresholdPercent" to "compaction.threshold" (a fraction from 0 to 1).`,
      );
    }
@@ -1109,7 +1181,7 @@ index 3bc7aff..bd8c5a7 100644
    const normalizedDefinition: Mutable<NonNullable<NormalizedAgentDefinition["compaction"]>> = {};
  
    if (record.model !== undefined) {
-@@ -379,6 +383,13 @@ function normalizeAgentCompactionDefinition(
+@@ -418,6 +422,13 @@ function normalizeAgentCompactionDefinition(
      );
    }
  
@@ -1134,7 +1206,7 @@ index 22d3419..fb04725 100644
 +
 +export type { ConnectionToolNameDefinition } from "#shared/connection-types.js";
 diff --git a/packages/eve/src/public/index.ts b/packages/eve/src/public/index.ts
-index 0ed3dd3..7bedd6c 100644
+index 074e740..2fe1f92 100644
 --- a/packages/eve/src/public/index.ts
 +++ b/packages/eve/src/public/index.ts
 @@ -1,5 +1,7 @@
@@ -1145,123 +1217,17 @@ index 0ed3dd3..7bedd6c 100644
    type AgentDefinition,
    type AgentExperimentalDefinition,
    type AgentLimitsDefinition,
-diff --git a/packages/eve/src/runtime/resolve/values.ts b/packages/eve/src/runtime/resolve/values.ts
-index d62de16..4c7e775 100644
---- a/packages/eve/src/runtime/resolve/values.ts
-+++ b/packages/eve/src/runtime/resolve/values.ts
-@@ -133,6 +133,7 @@ export type StaticAgentConfigFacts = Omit<
-   readonly compaction: {
-     readonly model?: InternalAgentModelDefinition;
-     readonly thresholdPercent?: number;
-+    readonly strategy?: ModuleSourceRef;
-   };
-   readonly dynamicModel?: ModuleSourceRef;
-   readonly experimental?: {
-@@ -517,6 +518,7 @@ function buildConnectionFromProtocol(
-     toolCall: (dynamic ? n.toolCall : record!.toolCall) as
-       | Readonly<ConnectionToolCallDefinition>
-       | undefined,
-+    toolName: mcp?.toolName,
-     tools: (dynamic
-       ? isOpenApi
-         ? openApi!.operations
-@@ -891,6 +893,7 @@ export function resolveAgentConfig(
- ): ResolvedAgentDefinition {
-   let approval: ResolvedAgentDefinition["approval"];
-   let compactionStrategy: NonNullable<ResolvedAgentDefinition["experimental"]>["compaction"];
-+  let legacyStrategy: import("#shared/agent-definition.js").AgentCompactionStrategy | undefined;
-   let liveModelId: string | undefined;
-   let compactionLiveModelId: string | undefined;
-   let dynamicModelDef: PublicAgentDynamicModelDefinition | undefined;
-@@ -905,6 +908,7 @@ export function resolveAgentConfig(
-     );
-     approval = authored.approval;
-     compactionStrategy = authored.experimental?.compaction;
-+    legacyStrategy = authored.compaction?.strategy;
-     const toLive = (v: unknown) =>
-       isDefinedModel(v) || isRuntimeLanguageModel(v) ? registerLiveRuntimeModel(v) : undefined;
-     if (facts.model?.source !== undefined) liveModelId = toLive(authored.model);
-@@ -936,6 +940,8 @@ export function resolveAgentConfig(
-     ...(approval !== undefined && { approval }),
-     ...(facts.build !== undefined && { build: facts.build }),
-     compaction: {
-+      ...(legacyStrategy !== undefined && { legacyStrategy }),
-+      ...(facts.compaction.strategy !== undefined && { strategy: sourceRefOf(facts.compaction.strategy) }),
-       ...(facts.compaction.model !== undefined && {
-         model: withLive(facts.compaction.model, compactionLiveModelId),
-       }),
-diff --git a/packages/eve/src/runtime/sessions/session-agent.ts b/packages/eve/src/runtime/sessions/session-agent.ts
-index 0898b01..b8b7e03 100644
---- a/packages/eve/src/runtime/sessions/session-agent.ts
-+++ b/packages/eve/src/runtime/sessions/session-agent.ts
-@@ -12,6 +12,7 @@ import type { RuntimeSandboxRegistry } from "#runtime/sandbox/registry.js";
- import type { ResolvedConnectionDefinition } from "#shared/resolved-connection.js";
- import type { SandboxPreparedArtifactsManifest } from "#shared/sandbox-prepared-artifacts.js";
- import type {
-+  AgentCompactionStrategy,
-   AgentReasoningDefinition,
-   AgentWorkflowRetentionDefinition,
-   SessionUsageLimit,
-@@ -20,6 +21,7 @@ import type { WorkflowAgentMetadata } from "#tools/workflow-definition.js";
- 
- export interface SessionAgentSettings {
-   readonly compaction?: {
-+    readonly legacyStrategy?: AgentCompactionStrategy;
-     readonly model?: RuntimeModelReference;
-     readonly thresholdPercent?: number;
-   };
-diff --git a/packages/eve/src/runtime/subagents/dynamic-agent-config.ts b/packages/eve/src/runtime/subagents/dynamic-agent-config.ts
-index e3b08f8..25ffa41 100644
---- a/packages/eve/src/runtime/subagents/dynamic-agent-config.ts
-+++ b/packages/eve/src/runtime/subagents/dynamic-agent-config.ts
-@@ -52,6 +52,9 @@ export async function normalizeDynamicSubagentAgentConfig(input: {
-   if (isDynamicModelDefinition(definition.model)) {
-     throw new Error(`${message} The returned "model" must be static.`);
-   }
-+  if (definition.compaction?.strategy !== undefined) {
-+    throw new Error(`${message} A custom compaction strategy cannot be selected at runtime.`);
-+  }
-   if (definition.limits?.sessionUsage !== undefined) {
-     throw new Error(
-       `${message} The "limits.sessionUsage" field cannot be selected at runtime; the root agent's \`sessionUsage\` applies.`,
-diff --git a/packages/eve/src/runtime/types.ts b/packages/eve/src/runtime/types.ts
-index f6db8a2..b33c43a 100644
---- a/packages/eve/src/runtime/types.ts
-+++ b/packages/eve/src/runtime/types.ts
-@@ -25,6 +25,8 @@ import type {
- import type { NamedSkillDefinition } from "#shared/skill-definition.js";
- import type {
-   AgentBuildDefinition,
-+  AgentCompactionStrategy,
-+  InternalAgentCompactionDefinition,
-   AgentExperimentalDefinition,
-   AgentLimitsDefinition,
-   InternalAgentDefinition,
-@@ -197,10 +199,11 @@ export type ResolvedDynamicSubagentDefinition = ResolvedDynamicSource;
- 
- type ResolvedAgentDefinitionBase = Omit<
-   InternalAgentDefinition,
--  "approval" | "build" | "experimental" | "limits" | "model" | "source"
-+  "approval" | "build" | "compaction" | "experimental" | "limits" | "model" | "source"
- > & {
-   approval?: ApprovalPolicy;
-   build?: AgentBuildDefinition;
-+  compaction?: InternalAgentCompactionDefinition & { readonly legacyStrategy?: AgentCompactionStrategy };
-   experimental?: AgentExperimentalDefinition;
-   limits?: AgentLimitsDefinition;
-   modelRouting?: ModelRouting;
 diff --git a/packages/eve/src/shared/agent-definition.ts b/packages/eve/src/shared/agent-definition.ts
-index 2715ad2..2fe0355 100644
+index 8b0c916..028e3cb 100644
 --- a/packages/eve/src/shared/agent-definition.ts
 +++ b/packages/eve/src/shared/agent-definition.ts
-@@ -1,5 +1,5 @@
+@@ -1,4 +1,4 @@
 -import type { LanguageModel } from "ai";
- import type { CompactionStrategy } from "#shared/compaction-strategy.js";
 +import type { generateText, LanguageModel, ModelMessage, TelemetryOptions } from "ai";
  import type { JsonObject } from "#shared/json.js";
  import type { ApprovalPolicy } from "#approval/definition.js";
- import type { ModuleSourceRef } from "#shared/source-ref.js";
-@@ -161,8 +161,42 @@ export type PublicAgentModelDefinition =
+ import type { HarnessMount } from "#shared/harness-definition.js";
+@@ -161,8 +161,41 @@ export type PublicAgentModelDefinition =
    | PublicAgentStaticModelDefinition
    | PublicAgentDynamicModelDefinition;
  
@@ -1295,7 +1261,6 @@ index 2715ad2..2fe0355 100644
  export interface InternalAgentCompactionDefinition {
    model?: InternalAgentModelDefinition;
 +  /** Authored strategy location retained for runtime loading. */
-+  strategy?: ModuleSourceRef;
 +  /**
 +   * Fraction of the primary model context window that triggers compaction.
 +   *
@@ -1304,7 +1269,7 @@ index 2715ad2..2fe0355 100644
    thresholdPercent?: number;
  }
  
-@@ -188,6 +222,8 @@ export interface PublicAgentCompactionDefinition {
+@@ -188,6 +221,8 @@ export interface PublicAgentCompactionDefinition {
     * the turn for a sign-in, so it takes no `defineModel` value.
     */
    readonly model?: PublicAgentStaticModelDefinition;
@@ -1314,7 +1279,7 @@ index 2715ad2..2fe0355 100644
     * Fraction of the primary model context window that triggers compaction.
     *
 diff --git a/packages/eve/src/shared/connection-types.ts b/packages/eve/src/shared/connection-types.ts
-index b2a7a63..e2560d2 100644
+index f3aba81..89dd201 100644
 --- a/packages/eve/src/shared/connection-types.ts
 +++ b/packages/eve/src/shared/connection-types.ts
 @@ -76,7 +76,12 @@ export type HeadersDefinition =
@@ -1339,7 +1304,7 @@ index b2a7a63..e2560d2 100644
    readonly annotations?: Record<string, unknown>;
    readonly description: string;
    readonly inputSchema: Record<string, unknown>;
-@@ -420,6 +426,8 @@ export interface ConnectionToolMetadata {
+@@ -426,6 +432,8 @@ export interface ConnectionToolProgress {
  }
  
  export interface ConnectionToolExecuteOptions {
@@ -1347,8 +1312,8 @@ index b2a7a63..e2560d2 100644
 +  /** Signal forwarded into the underlying transport. */
    readonly abortSignal?: AbortSignal;
    readonly callId: string;
- }
-@@ -476,6 +484,12 @@ export type ProvidedArgumentsDefinition = Readonly<Record<string, ProvidedArgume
+   readonly onProgress?: (progress: ConnectionToolProgress) => void;
+@@ -483,6 +491,12 @@ export type ProvidedArgumentsDefinition = Readonly<Record<string, ProvidedArgume
  
  /** Per-call behavior shared by tools exposed through a connection. */
  export interface ConnectionToolCallDefinition {
@@ -1381,15 +1346,29 @@ index 2dca63a..3a23b00 100644
    readonly protocol: ConnectionProtocol;
    readonly spec?: OpenAPISpecSource;
    readonly tools?: Readonly<ToolFilterDefinition>;
-diff --git a/packages/eve/src/testing/kernel.ts b/packages/eve/src/testing/kernel.ts
-index ad747c3..cd40eeb 100644
---- a/packages/eve/src/testing/kernel.ts
-+++ b/packages/eve/src/testing/kernel.ts
-@@ -48,6 +48,7 @@ export function createTestKernel({
-     continuations: defaultContinuationDrivers(),
+diff --git a/packages/eve/src/subagents/dynamic-agent-config.ts b/packages/eve/src/subagents/dynamic-agent-config.ts
+index 9787bb4..6402ee4 100644
+--- a/packages/eve/src/subagents/dynamic-agent-config.ts
++++ b/packages/eve/src/subagents/dynamic-agent-config.ts
+@@ -55,6 +55,9 @@ export async function normalizeDynamicSubagentAgentConfig(input: {
+   if (isDynamicModelDefinition(definition.model)) {
+     throw new Error(`${message} The returned "model" must be static.`);
+   }
++  if (definition.compaction?.strategy !== undefined) {
++    throw new Error(`${message} A custom compaction strategy cannot be selected at runtime.`);
++  }
+   if (definition.limits?.sessionUsage !== undefined) {
+     throw new Error(
+       `${message} The "limits.sessionUsage" field cannot be selected at runtime; the root agent's \`sessionUsage\` applies.`,
+diff --git a/packages/eve/src/testing/bare-core-session.ts b/packages/eve/src/testing/bare-core-session.ts
+index 4f4ef3a..3b95395 100644
+--- a/packages/eve/src/testing/bare-core-session.ts
++++ b/packages/eve/src/testing/bare-core-session.ts
+@@ -407,6 +407,7 @@ export function createBareStepRunner({
+     ...config,
+     hitl: config.hitl ?? harness.hitl ?? defaultHitlHandlers,
      defaultSettings: {
-       compactionModel: agent.compactionModel,
 +      legacyCompactionStrategy: agent.legacyCompactionStrategy,
-       reasoning: agent.reasoning,
-       thresholdPercent: agent.thresholdPercent,
-     },
+       ...(agent !== undefined && {
+         compactionModel: agent.compactionModel,
+         reasoning: agent.reasoning,

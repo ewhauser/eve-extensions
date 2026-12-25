@@ -5,7 +5,7 @@ import {
   passesToolFilter,
   projectConnectionToolNames,
 } from "./eve-runtime.js";
-import type { ResolvedConnectionDefinition } from "../node_modules/eve/dist/src/runtime/types.js";
+import type { ResolvedConnectionDefinition } from "../node_modules/eve/dist/src/compiler/types.js";
 
 function connection(
   overrides: Partial<ResolvedConnectionDefinition> = {},

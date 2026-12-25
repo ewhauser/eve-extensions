@@ -1,5 +1,5 @@
 import type { ConnectionToolCallDefinition } from "eve/connections";
-import type { ResolvedConnectionDefinition } from "../node_modules/eve/dist/src/runtime/types.js";
+import type { ResolvedConnectionDefinition } from "../node_modules/eve/dist/src/compiler/types.js";
 
 type Transform = NonNullable<ConnectionToolCallDefinition["transformInput"]>;
 

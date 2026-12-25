@@ -13,7 +13,7 @@ import {
 import type { AlsContext } from "../node_modules/eve/dist/src/context/container.js";
 
 const { deserializeContext, serializeContext } = await import(new URL(
-  "../node_modules/eve/dist/src/runtime/sessions/serialize-context.js",
+  "../node_modules/eve/dist/src/execution/session/serialize-context.js",
   import.meta.url,
 ).href) as {
   serializeContext(ctx: AlsContext): Record<string, unknown>;
